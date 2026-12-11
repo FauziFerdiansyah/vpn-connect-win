@@ -74,11 +74,13 @@ namespace VPNConnect
                         }
                         S.English = false;
                         var release = new ReleaseInfo { Version = "1.0.2", AssetName = "VPN-Connect-Setup-1.0.2.exe" };
-                        foreach (var step in new[] { "available", "downloading", "installing" })
+                        foreach (var step in new[] { "available", "downloading", "done", "verifying", "installing" })
                         {
                             var updater = Updater.Shared;
                             if (step == "available") updater.SimulateForSnapshot(UpdateState.Available, release, null, 0, 0);
                             if (step == "downloading") updater.SimulateForSnapshot(UpdateState.Downloading, release, 0.63, 15204352, 24117248);
+                            if (step == "done") updater.SimulateForSnapshot(UpdateState.Downloading, release, 1, 24117248, 24117248, false, true);
+                            if (step == "verifying") updater.SimulateForSnapshot(UpdateState.Downloading, release, null, 24117248, 24117248, true);
                             if (step == "installing") updater.SimulateForSnapshot(UpdateState.Installing, release, null, 0, 0);
                             var panel = new PanelView(connected);
                             panel.Chart.FixedNow = now;

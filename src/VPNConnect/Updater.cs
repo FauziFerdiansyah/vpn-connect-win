@@ -36,13 +36,16 @@ namespace VPNConnect
         public long ReceivedBytes { get; private set; }
         public long TotalBytes { get; private set; }
         public bool Verifying { get; private set; }
+        /// <summary>A short beat at 100% between the download and the checks, so the full bar registers.</summary>
+        public bool DownloadDone { get; private set; }
         /// <summary>Used by the --update-test self-test to pretend to be an older version.</summary>
         public string VersionOverride;
         string staged;
 
         /// <summary>Puts the updater in a fixed state so the snapshot harness can render the update card.</summary>
-        internal void SimulateForSnapshot(UpdateState state, ReleaseInfo release, double? progress, long received, long total, bool verifying = false)
+        internal void SimulateForSnapshot(UpdateState state, ReleaseInfo release, double? progress, long received, long total, bool verifying = false, bool done = false)
         {
+            DownloadDone = done;
             Release = release;
             Progress = progress;
             ReceivedBytes = received;
@@ -140,6 +143,7 @@ namespace VPNConnect
             ReceivedBytes = 0;
             TotalBytes = 0;
             Verifying = false;
+            DownloadDone = false;
             Set(UpdateState.Downloading);
             var dir = Path.Combine(Path.GetTempPath(), "VPNConnect-update");
             var path = Path.Combine(dir, Path.GetFileName(release.AssetName));
@@ -162,6 +166,11 @@ namespace VPNConnect
                     };
                     await client.DownloadFileTaskAsync(release.AssetUrl, path);
                 }
+                Progress = 1;
+                DownloadDone = true;
+                Changed?.Invoke();
+                await Task.Delay(900);
+                DownloadDone = false;
                 Progress = null;
                 Verifying = true;
                 Changed?.Invoke();

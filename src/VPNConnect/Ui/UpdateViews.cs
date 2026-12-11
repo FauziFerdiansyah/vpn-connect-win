@@ -66,7 +66,12 @@ namespace VPNConnect.Ui
                 Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.5 },
             };
             track.Children.Add(fill);
-            sweep = new Border { CornerRadius = new CornerRadius(4), Background = Theme.AccentGradient(), HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = sweepMove, Visibility = Visibility.Collapsed };
+            var band = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            band.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 0));
+            band.GradientStops.Add(new GradientStop(Color.FromArgb(0xB3, 255, 255, 255), 0.5));
+            band.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
+            band.Freeze();
+            sweep = new Border { Background = band, HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = sweepMove, Visibility = Visibility.Collapsed };
             track.Children.Add(sweep);
             track.SizeChanged += (s, e) => track.Clip = new RectangleGeometry(new Rect(0, 0, track.ActualWidth, track.ActualHeight), 4, 4);
             Children.Add(track);
@@ -90,12 +95,14 @@ namespace VPNConnect.Ui
             var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
             if (progress == null)
             {
-                fill.Visibility = Visibility.Collapsed;
+                fill.Visibility = Visibility.Visible;
+                fill.BeginAnimation(WidthProperty, null);
+                fill.Width = width;
                 sweep.Visibility = Visibility.Visible;
-                sweep.Width = width * 0.32;
+                sweep.Width = width * 0.35;
                 sweepMove.BeginAnimation(TranslateTransform.XProperty, Theme.ReduceMotion ? null
-                    : new DoubleAnimation(-width * 0.32, width, TimeSpan.FromSeconds(1.4)) { RepeatBehavior = RepeatBehavior.Forever });
-                Move(snailMove, (width - snailSize) / 2, animate ? TimeSpan.FromMilliseconds(300) : TimeSpan.Zero, ease);
+                    : new DoubleAnimation(-width * 0.35, width, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever });
+                Move(snailMove, width - snailSize, animate ? TimeSpan.FromMilliseconds(300) : TimeSpan.Zero, ease);
                 return;
             }
             sweepMove.BeginAnimation(TranslateTransform.XProperty, null);
@@ -124,11 +131,46 @@ namespace VPNConnect.Ui
         }
     }
 
+    /// <summary>Spinning accent arc for steps without a percentage.</summary>
+    sealed class Spinner : Grid
+    {
+        public Spinner(double size)
+        {
+            Width = size;
+            Height = size;
+            var p = Theme.P;
+            var r = size / 2 - size / 12;
+            var c = size / 2;
+            Func<double, Point> at = deg => new Point(c + r * Math.Sin(deg * Math.PI / 180), c - r * Math.Cos(deg * Math.PI / 180));
+            var arc = new PathFigure(at(20), new[] { new ArcSegment(at(290), new Size(r, r), 0, true, SweepDirection.Clockwise, true) }, false);
+            var brush = new LinearGradientBrush(Color.FromArgb(0x30, p.Accent.R, p.Accent.G, p.Accent.B), p.AccentEnd, 0);
+            var spin = new RotateTransform(0, c, c);
+            Children.Add(new System.Windows.Shapes.Path
+            {
+                Data = new PathGeometry(new[] { arc }),
+                Stroke = brush,
+                StrokeThickness = Math.Max(2, size / 7),
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                RenderTransform = spin,
+            });
+            AutomationPropertiesHelper.Name(this, L("Memuat", "Loading"));
+            if (!Theme.ReduceMotion) spin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.85)) { RepeatBehavior = RepeatBehavior.Forever });
+        }
+    }
+
+    static class AutomationPropertiesHelper
+    {
+        public static void Name(DependencyObject d, string name) => System.Windows.Automation.AutomationProperties.SetName(d, name);
+    }
+
     /// <summary>Panel card for a newer version: offer, live download with percentage, verification, then install.</summary>
     sealed class UpdateCard : Border
     {
         readonly TextBlock title, detail, percent;
         readonly PillButton action;
+        readonly Spinner spinner = new Spinner(22) { Visibility = Visibility.Collapsed };
+        readonly System.Windows.Shapes.Path check;
         readonly TurboSnail icon = new TurboSnail(38) { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         readonly SnailTrack track = new SnailTrack(30) { Margin = new Thickness(0, 10, 0, 0) };
 
@@ -152,8 +194,22 @@ namespace VPNConnect.Ui
                 if (Updater.Shared.State == UpdateState.Ready) Updater.Shared.Install();
                 else await Updater.Shared.UpdateNow();
             };
+            check = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 12,1 A 11,11 0 1 1 11.99,1 Z M 6.5,12.5 L 10.5,16.2 L 17.5,8.5"),
+                Stroke = Theme.Brush(p.AccentStrong),
+                StrokeThickness = 2.4,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Width = 24,
+                Height = 24,
+                Visibility = Visibility.Collapsed,
+            };
             right.Children.Add(percent);
             right.Children.Add(action);
+            right.Children.Add(spinner);
+            right.Children.Add(check);
             DockPanel.SetDock(right, Dock.Right);
             row.Children.Add(right);
             DockPanel.SetDock(icon, Dock.Left);
@@ -178,11 +234,19 @@ namespace VPNConnect.Ui
             track.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
             icon.Visibility = downloading ? Visibility.Collapsed : Visibility.Visible;
             action.Visibility = downloading ? Visibility.Collapsed : Visibility.Visible;
-            percent.Visibility = downloading && !u.Verifying && u.Progress != null ? Visibility.Visible : Visibility.Collapsed;
+            percent.Visibility = downloading && !u.Verifying && !u.DownloadDone && u.Progress != null ? Visibility.Visible : Visibility.Collapsed;
+            spinner.Visibility = downloading && u.Verifying ? Visibility.Visible : Visibility.Collapsed;
+            check.Visibility = downloading && u.DownloadDone ? Visibility.Visible : Visibility.Collapsed;
             if (downloading)
             {
-                track.Set(u.Verifying ? null : u.Progress);
+                track.Set(u.Verifying ? null : u.DownloadDone ? 1 : u.Progress);
                 percent.Text = u.Progress.HasValue ? (int)Math.Round(u.Progress.Value * 100) + "%" : "";
+                if (u.DownloadDone)
+                {
+                    title.Text = L("Unduhan selesai", "Download complete");
+                    detail.Text = Format.Bytes((ulong)Math.Max(u.TotalBytes, u.ReceivedBytes));
+                    return;
+                }
                 title.Text = u.Verifying ? L("Memeriksa keamanan unduhan", "Checking the download") : L("Mengunduh versi " + version, "Downloading version " + version);
                 detail.Text = u.Verifying ? L("Hash SHA-256 dari GitHub", "SHA-256 hash from GitHub")
                     : u.TotalBytes > 0 ? Format.Bytes((ulong)u.ReceivedBytes) + " / " + Format.Bytes((ulong)u.TotalBytes) : Format.Bytes((ulong)Math.Max(u.ReceivedBytes, 0));
@@ -209,11 +273,18 @@ namespace VPNConnect.Ui
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24) };
             var snail = new TurboSnail(110) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = pop, Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 30, ShadowDepth = 0, Opacity = 0.45 } };
             stack.Children.Add(snail);
-            title = Theme.Text("", 19, p.Ink, FontWeights.Bold);
+            var heading = Theme.Text(L("Memasang pembaruan terbaru", "Installing the latest update"), 19, p.Ink, FontWeights.Bold);
+            heading.HorizontalAlignment = HorizontalAlignment.Center;
+            heading.Margin = new Thickness(0, 14, 0, 2);
+            stack.Children.Add(heading);
+            title = Theme.Text("", 13, p.InkMuted, FontWeights.Medium);
             title.HorizontalAlignment = HorizontalAlignment.Center;
-            title.Margin = new Thickness(0, 14, 0, 12);
+            title.Margin = new Thickness(0, 0, 0, 12);
             stack.Children.Add(title);
-            stack.Children.Add(new SnailTrack(0) { Width = 200 });
+            var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            bar.Children.Add(new Spinner(16) { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+            bar.Children.Add(new SnailTrack(0) { Width = 200, VerticalAlignment = VerticalAlignment.Center });
+            stack.Children.Add(bar);
             var caption = Theme.Text(L("Windows meminta izin sekali, lalu app dibuka ulang otomatis dan VPN tersambung lagi.", "Windows asks for permission once, then the app restarts by itself and the VPN reconnects."), 12.5, p.InkMuted);
             caption.TextAlignment = TextAlignment.Center;
             caption.Margin = new Thickness(0, 12, 0, 0);
@@ -224,7 +295,7 @@ namespace VPNConnect.Ui
 
         public void Show(string version)
         {
-            title.Text = L("Memasang versi " + version, "Installing version " + version);
+            title.Text = L("Versi " + version, "Version " + version);
             if (Visibility == Visibility.Visible) return;
             Visibility = Visibility.Visible;
             if (Theme.ReduceMotion || !IsLoaded)

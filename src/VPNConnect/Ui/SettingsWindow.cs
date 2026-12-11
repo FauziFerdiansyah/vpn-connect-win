@@ -67,6 +67,8 @@ namespace VPNConnect.Ui
             root.Children.Clear();
             root.Children.Add(backdrop);
             backdrop.Set(0.6, false, false);
+            // The backdrop never moves here: cache it as a bitmap so scrolling only composites.
+            backdrop.CacheMode = new BitmapCache();
             var p = Theme.P;
             var stack = new StackPanel { Margin = new Thickness(20), MaxWidth = 640 };
             TextElement.SetFontFamily(stack, Theme.Font);
@@ -383,15 +385,27 @@ namespace VPNConnect.Ui
         UIElement UpdateSection()
         {
             updateBody = new StackPanel();
+            updateShape = null;
             RefreshUpdate();
             return updateBody;
         }
+
+        TextBlock updateStatusText;
+        string updateShape;
 
         public void RefreshUpdate()
         {
             if (updateBody == null) return;
             var p = Theme.P;
             var updater = Updater.Shared;
+            // Progress ticks only change the status line; rebuilding would restart the spinner on every tick.
+            var shape = updater.State + "|" + updater.DownloadDone + "|" + updater.Verifying + "|" + (updater.Error ?? "");
+            if (shape == updateShape && updateStatusText != null)
+            {
+                updateStatusText.Text = UpdateStatus(updater);
+                return;
+            }
+            updateShape = shape;
             updateBody.Children.Clear();
             updateBody.Children.Add(Field(L("Versi saat ini", "Current version"), Theme.Text(updater.CurrentVersion, 13, p.Ink)));
             updateBody.Children.Add(SwitchRow(L("Unduh pembaruan otomatis", "Download updates automatically"), Settings.AutoUpdate, v =>
@@ -400,23 +414,6 @@ namespace VPNConnect.Ui
                 Settings.Save();
             }, L("Versi baru diunduh di latar belakang. Klik Perbarui untuk memasang; Windows meminta izin admin sekali, lalu app dibuka ulang sendiri.",
                  "New versions download in the background. Click Update to install; Windows asks for admin approval once, then the app restarts by itself.")));
-            string status;
-            switch (updater.State)
-            {
-                case UpdateState.Checking: status = L("Mengecek…", "Checking…"); break;
-                case UpdateState.UpToDate: status = L("Sudah versi terbaru", "You have the latest version"); break;
-                case UpdateState.Available: status = L("Versi " + updater.Release.Version + " tersedia", "Version " + updater.Release.Version + " available"); break;
-                case UpdateState.Downloading:
-                    var percent = updater.Progress.HasValue ? " " + (int)Math.Round(updater.Progress.Value * 100) + "%" : "";
-                    status = updater.Verifying ? L("Memeriksa keamanan versi " + updater.Release.Version + "…", "Checking version " + updater.Release.Version + "…")
-                                               : L("Mengunduh versi " + updater.Release.Version + "…" + percent, "Downloading version " + updater.Release.Version + "…" + percent);
-                    break;
-                case UpdateState.Ready: status = L("Versi " + updater.Release.Version + " siap dipasang", "Version " + updater.Release.Version + " is ready to install"); break;
-                case UpdateState.Installing: status = L("Memasang…", "Installing…"); break;
-                case UpdateState.Failed: status = updater.Error; break;
-                default: status = L("Belum dicek", "Not checked yet"); break;
-            }
-            if (updater.Error != null && updater.State != UpdateState.Failed) status += " " + updater.Error;
             var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             if (updater.State == UpdateState.Available || updater.State == UpdateState.Ready)
@@ -434,10 +431,46 @@ namespace VPNConnect.Ui
             buttons.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(buttons, Dock.Right);
             row.Children.Add(buttons);
-            var text = Theme.Text(status ?? "", 12.5, updater.State == UpdateState.Failed ? p.Danger : p.InkMuted);
-            text.VerticalAlignment = VerticalAlignment.Center;
-            row.Children.Add(text);
+            var busy = updater.State == UpdateState.Checking || updater.State == UpdateState.Installing || (updater.State == UpdateState.Downloading && !updater.DownloadDone);
+            if (busy || updater.DownloadDone)
+            {
+                var icon = busy ? (FrameworkElement)new Spinner(14) : Theme.Text("\u2713", 14, p.AccentStrong, FontWeights.Bold);
+                icon.Margin = new Thickness(0, 0, 8, 0);
+                icon.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(icon, Dock.Left);
+                row.Children.Add(icon);
+            }
+            updateStatusText = Theme.Text(UpdateStatus(updater), 12.5, updater.State == UpdateState.Failed ? p.Danger : p.InkMuted);
+            updateStatusText.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(updateStatusText);
             updateBody.Children.Add(row);
+        }
+
+        static string UpdateStatus(Updater updater)
+        {
+            string status;
+            var version = updater.Release?.Version ?? "";
+            switch (updater.State)
+            {
+                case UpdateState.Checking: status = L("Mengecek…", "Checking…"); break;
+                case UpdateState.UpToDate: status = L("Sudah versi terbaru", "You have the latest version"); break;
+                case UpdateState.Available: status = L("Versi " + version + " tersedia", "Version " + version + " available"); break;
+                case UpdateState.Downloading:
+                    if (updater.DownloadDone) status = L("Unduhan selesai 100%", "Download complete 100%");
+                    else if (updater.Verifying) status = L("Memeriksa keamanan versi " + version + "…", "Checking version " + version + "…");
+                    else
+                    {
+                        var percent = updater.Progress.HasValue ? " " + (int)Math.Round(updater.Progress.Value * 100) + "%" : "";
+                        status = L("Mengunduh versi " + version + "…" + percent, "Downloading version " + version + "…" + percent);
+                    }
+                    break;
+                case UpdateState.Ready: status = L("Versi " + version + " siap dipasang", "Version " + version + " is ready to install"); break;
+                case UpdateState.Installing: status = L("Memasang pembaruan terbaru…", "Installing the latest update…"); break;
+                case UpdateState.Failed: status = updater.Error; break;
+                default: status = L("Belum dicek", "Not checked yet"); break;
+            }
+            if (updater.Error != null && updater.State != UpdateState.Failed) status += " " + updater.Error;
+            return status;
         }
 
         UIElement LogSection()
