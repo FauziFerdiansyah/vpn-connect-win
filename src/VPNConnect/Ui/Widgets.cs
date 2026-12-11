@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -30,7 +31,8 @@ namespace VPNConnect.Ui
             if (accent)
             {
                 Background = Theme.AccentGradient();
-                BorderThickness = new Thickness(0);
+                BorderBrush = Brushes.Transparent;
+                BorderThickness = new Thickness(1);
             }
             else
             {
@@ -60,11 +62,11 @@ namespace VPNConnect.Ui
                 Clicked?.Invoke();
                 e.Handled = true;
             };
-            GotKeyboardFocus += (s, e) => { BorderBrush = Theme.Brush(p.AccentStrong); BorderThickness = new Thickness(2); };
+            GotKeyboardFocus += (s, e) => { BorderBrush = Theme.Brush(p.AccentStrong); BorderThickness = new Thickness(1); };
             LostKeyboardFocus += (s, e) =>
             {
-                BorderBrush = accent ? null : Theme.Vertical(p.EdgeHigh, p.EdgeLow);
-                BorderThickness = new Thickness(accent ? 0 : 1);
+                BorderBrush = accent ? (Brush)Brushes.Transparent : Theme.Vertical(p.EdgeHigh, p.EdgeLow);
+                BorderThickness = new Thickness(1);
             };
             IsEnabledChanged += (s, e) => Opacity = IsEnabled ? 1 : 0.45;
         }
@@ -76,6 +78,108 @@ namespace VPNConnect.Ui
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.VerticalAlignment = VerticalAlignment.Center;
             return new PillButton(label, accent, text);
+        }
+    }
+
+    /// <summary>
+    /// One glass row showing the current choice; clicking it opens a small menu with the options, like the
+    /// language picker in the Android app.
+    /// </summary>
+    sealed class Dropdown : Border
+    {
+        readonly System.Windows.Controls.Primitives.Popup popup;
+
+        public Dropdown(IList<KeyValuePair<string, string>> options, string selected, string name, Action<string> pick)
+        {
+            var p = Theme.P;
+            CornerRadius = new CornerRadius(12);
+            Background = Theme.Brush(p.Field);
+            BorderBrush = Theme.Brush(p.Hairline);
+            BorderThickness = new Thickness(1);
+            Padding = new Thickness(12, 8, 12, 8);
+            MinHeight = 40;
+            Focusable = true;
+            Cursor = Cursors.Hand;
+            AutomationProperties.SetName(this, name);
+            var row = new DockPanel();
+            var chevron = new Path
+            {
+                Data = Geometry.Parse("M 2,5 L 7,10 L 12,5"),
+                Stroke = Theme.Brush(p.InkMuted),
+                StrokeThickness = 1.8,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Width = 14,
+                Height = 14,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            DockPanel.SetDock(chevron, Dock.Right);
+            row.Children.Add(chevron);
+            var current = options.FirstOrDefault(o => o.Key == selected);
+            var label = Theme.Text(current.Value ?? selected, 13.5, p.Ink);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(label);
+            Child = row;
+
+            var list = new StackPanel { Margin = new Thickness(4) };
+            popup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = this,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                StaysOpen = false,
+                AllowsTransparency = true,
+                Child = new Border
+                {
+                    CornerRadius = new CornerRadius(12),
+                    Background = Theme.Brush(p.BgTop),
+                    BorderBrush = Theme.Brush(p.EdgeHigh),
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 4, 0, 0),
+                    Child = list,
+                },
+            };
+            foreach (var option in options)
+            {
+                var isOn = option.Key == selected;
+                var item = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Background = Brushes.Transparent, Cursor = Cursors.Hand, Focusable = true };
+                var itemRow = new DockPanel();
+                var check = Theme.Text(isOn ? "\u2713" : "", 13.5, p.AccentStrong, FontWeights.SemiBold);
+                check.Width = 20;
+                DockPanel.SetDock(check, Dock.Left);
+                itemRow.Children.Add(check);
+                itemRow.Children.Add(Theme.Text(option.Value, 13.5, p.Ink, isOn ? FontWeights.SemiBold : FontWeights.Normal));
+                item.Child = itemRow;
+                AutomationProperties.SetName(item, option.Value);
+                var key = option.Key;
+                Action choose = () =>
+                {
+                    popup.IsOpen = false;
+                    if (key != selected) pick(key);
+                };
+                item.MouseEnter += (s, e) => item.Background = Theme.Brush(p.Hairline);
+                item.MouseLeave += (s, e) => item.Background = Brushes.Transparent;
+                item.MouseLeftButtonUp += (s, e) => choose();
+                item.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { choose(); e.Handled = true; } };
+                list.Children.Add(item);
+            }
+            SizeChanged += (s, e) => list.MinWidth = ActualWidth - 10;
+            MouseLeftButtonUp += (s, e) => Open();
+            KeyDown += (s, e) =>
+            {
+                if (e.Key != Key.Enter && e.Key != Key.Space && e.Key != Key.Down) return;
+                Open();
+                e.Handled = true;
+            };
+            GotKeyboardFocus += (s, e) => BorderBrush = Theme.Brush(p.AccentStrong);
+            LostKeyboardFocus += (s, e) => BorderBrush = Theme.Brush(p.Hairline);
+        }
+
+        void Open()
+        {
+            popup.IsOpen = true;
+            var first = ((StackPanel)((Border)popup.Child).Child).Children.OfType<UIElement>().FirstOrDefault();
+            first?.Focus();
         }
     }
 

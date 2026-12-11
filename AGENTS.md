@@ -20,4 +20,4 @@ Windows tray app (C#, WPF built entirely in code, no XAML) for the OpenVPN SCRV1
 ## Rules
 - Never commit or print secrets from `../vpn-connect/auto-connect-vpn.sh`, profiles, or credentials. The password and TOTP seed are stored with DPAPI (CurrentUser) in `%APPDATA%\VPNConnect\*.bin`; `tests/probe/ca.pem` is a throwaway certificate with no key.
 - Stay within .NET Framework 4.5 APIs (no ValueTuple, records, `Task.CompletedTask`, `Array.Empty`, `DateTimeOffset.ToUnixTimeSeconds`).
-- UI copy is bilingual through `S.L("indonesia", "english")`; Indonesian is the default. No em dash characters in UI text.
+- UI copy is bilingual through `S.L("indonesia", "english")`; the language dropdown at the top of Settings offers Follow system, Bahasa Indonesia, English (same as Android), English is the default. No em dash characters in UI text.

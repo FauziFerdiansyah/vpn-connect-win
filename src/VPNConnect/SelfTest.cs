@@ -73,11 +73,16 @@ namespace VPNConnect
                         }
                         S.English = false;
                         Save(new PanelView(failed), Path.Combine(dir, "panel-failed-" + suffix + ".png"), 360);
-                        var window = new SettingsWindow();
-                        var content = (UIElement)window.Content;
-                        window.Content = null;
-                        Save((FrameworkElement)content, Path.Combine(dir, "settings-" + suffix + ".png"), 600);
-                        window.Close();
+                        foreach (var english in new[] { false, true })
+                        {
+                            S.English = english;
+                            var window = new SettingsWindow();
+                            var content = (UIElement)window.Content;
+                            window.Content = null;
+                            Save((FrameworkElement)content, Path.Combine(dir, "settings-" + suffix + (english ? "-en" : "") + ".png"), 600);
+                            window.Close();
+                        }
+                        S.English = false;
                     }
                 }
                 catch (Exception ex)

@@ -26,7 +26,7 @@ namespace VPNConnect
 
         public string Host = "", Port = "", Proto = "tcp-client", ProfilePath = "", Username = "", OpenVpnOverride = "";
         public bool AutoConnect, AutoReconnect = true;
-        public string Theme = "system", Language = "id";
+        public string Theme = "system", Language = "en";
         public double Opacity = 1;
         public string Password = "", TotpSeed = "";
         /// <summary>Probe and snapshot runs work on an in-memory copy and must not touch the user's files.</summary>
@@ -65,12 +65,12 @@ namespace VPNConnect
             catch (Exception) { }
             Password = ReadSecret("password");
             TotpSeed = ReadSecret("totp");
-            S.English = Language == "en";
+            S.Apply(Language);
         }
 
         public void Save()
         {
-            S.English = Language == "en";
+            S.Apply(Language);
             if (Persist)
             {
                 try

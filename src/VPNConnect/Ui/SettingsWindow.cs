@@ -76,6 +76,7 @@ namespace VPNConnect.Ui
             stack.Children.Add(setupHolder);
             RefreshSetup();
 
+            stack.Children.Add(Section(L("Bahasa", "Language"), LanguageSection()));
             stack.Children.Add(Section("Server", ServerSection()));
             stack.Children.Add(Section(L("Akun", "Account"), AccountSection()));
             stack.Children.Add(Section(L("Impor dari CLI vpn-m1", "Import from the vpn-m1 CLI"), ImportSection()));
@@ -224,6 +225,21 @@ namespace VPNConnect.Ui
             saveSoon.Start();
         }
 
+        UIElement LanguageSection()
+        {
+            var options = new[]
+            {
+                new KeyValuePair<string, string>("system", L("Ikuti sistem", "Follow system")),
+                new KeyValuePair<string, string>("id", "Bahasa Indonesia"),
+                new KeyValuePair<string, string>("en", "English"),
+            };
+            return Field(L("Bahasa aplikasi", "App language"), new Dropdown(options, Settings.Language, L("Bahasa aplikasi", "App language"), v =>
+            {
+                Settings.Language = v;
+                Settings.Save();
+            }));
+        }
+
         UIElement ServerSection()
         {
             var p = Theme.P;
@@ -316,6 +332,7 @@ namespace VPNConnect.Ui
             button.Margin = new Thickness(0, 10, 0, 8);
             importFeedback = Theme.Text("", 13, p.Ink);
             importFeedback.Margin = new Thickness(0, 0, 0, 8);
+            importFeedback.Visibility = Visibility.Collapsed;
             button.Clicked += () =>
             {
                 var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L("Skrip shell", "Shell script") + " (*.sh)|*.sh|" + L("Semua berkas", "All files") + " (*.*)|*.*" };
@@ -330,6 +347,7 @@ namespace VPNConnect.Ui
                 }
                 Build();
                 importFeedback.Text = message;
+                importFeedback.Visibility = Visibility.Visible;
                 importFeedback.Foreground = Theme.Brush(ok ? Theme.P.Ink : Theme.P.Danger);
             };
             s.Children.Add(button);
@@ -371,15 +389,6 @@ namespace VPNConnect.Ui
             }, Settings.Theme, v =>
             {
                 Settings.Theme = v;
-                Settings.Save();
-            })));
-            s.Children.Add(Field(L("Bahasa", "Language"), new Segmented(new[]
-            {
-                new KeyValuePair<string, string>("id", "Indonesia"),
-                new KeyValuePair<string, string>("en", "English"),
-            }, Settings.Language, v =>
-            {
-                Settings.Language = v;
                 Settings.Save();
             })));
             var value = Theme.Text("", 12, p.InkMuted);
