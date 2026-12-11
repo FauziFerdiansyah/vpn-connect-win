@@ -1,5 +1,10 @@
 VPN Connect untuk Windows.
 
+## What's new / Yang baru
+- After an update, the panel shows what changed / Setelah pembaruan, panel menampilkan apa yang berubah
+- Smoother update flow: full bar at 100%, then a spinner while checking and installing / Alur pembaruan lebih mulus: bar penuh di 100%, lalu spinner saat memeriksa dan memasang
+- Language dropdown in Settings, English by default / Pilihan bahasa berupa dropdown di Pengaturan, bawaannya English
+
 ## Kebutuhan
 - Windows 8, 8.1, 10, atau 11 (64-bit, 32-bit, atau ARM64).
 - Berkas profil `.ovpn`, nama pengguna, kata sandi, dan seed TOTP dari admin VPN.

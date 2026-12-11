@@ -79,7 +79,8 @@ namespace VPNConnect
         async void AnnounceIfUpdated()
         {
             var settings = AppSettings.Current;
-            var previous = settings.LastRunVersion;
+            // Versions before 1.0.4 did not record themselves; an existing setup means this is an update too.
+            var previous = settings.LastRunVersion.Length > 0 ? settings.LastRunVersion : settings.Host.Length > 0 ? "0" : "";
             if (previous != CurrentVersion)
             {
                 settings.LastRunVersion = CurrentVersion;
