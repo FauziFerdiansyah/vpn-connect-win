@@ -129,6 +129,7 @@ namespace VPNConnect.Ui
     {
         readonly TextBlock title, detail, percent;
         readonly PillButton action;
+        readonly TurboSnail icon = new TurboSnail(38) { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         readonly SnailTrack track = new SnailTrack(30) { Margin = new Thickness(0, 10, 0, 0) };
 
         public UpdateCard()
@@ -155,6 +156,8 @@ namespace VPNConnect.Ui
             right.Children.Add(action);
             DockPanel.SetDock(right, Dock.Right);
             row.Children.Add(right);
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             title = Theme.Text("", 13, p.Ink, FontWeights.SemiBold);
             detail = Theme.Text("", 11.5, p.InkMuted);
@@ -173,6 +176,7 @@ namespace VPNConnect.Ui
             var version = u.Release?.Version ?? "";
             var downloading = u.State == UpdateState.Downloading;
             track.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
+            icon.Visibility = downloading ? Visibility.Collapsed : Visibility.Visible;
             action.Visibility = downloading ? Visibility.Collapsed : Visibility.Visible;
             percent.Visibility = downloading && !u.Verifying && u.Progress != null ? Visibility.Visible : Visibility.Collapsed;
             if (downloading)
@@ -200,7 +204,7 @@ namespace VPNConnect.Ui
         public InstallingOverlay()
         {
             var p = Theme.P;
-            Background = Theme.Brush(Color.FromArgb(0xE6, p.BgTop.R, p.BgTop.G, p.BgTop.B));
+            Background = Theme.Brush(Color.FromArgb(0xB8, p.BgTop.R, p.BgTop.G, p.BgTop.B));
             Visibility = Visibility.Collapsed;
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24) };
             var snail = new TurboSnail(110) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = pop, Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 30, ShadowDepth = 0, Opacity = 0.45 } };

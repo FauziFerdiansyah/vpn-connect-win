@@ -56,6 +56,7 @@ namespace VPNConnect.Ui
         PowerToggle toggle;
         Border updateHolder;
         InstallingOverlay installing;
+        StackPanel content;
         HeaderLogo logo;
         TrafficChart chart;
         UIElement placeholder;
@@ -174,6 +175,7 @@ namespace VPNConnect.Ui
             root.Children.Add(log);
 
             Children.Add(root);
+            content = root;
             installing = new InstallingOverlay();
             Children.Add(installing);
             Refresh(false);
@@ -279,8 +281,9 @@ namespace VPNConnect.Ui
                 if (updateHolder.Child == null) updateHolder.Child = new UpdateCard();
                 ((UpdateCard)updateHolder.Child).Update();
             }
-            if (updater.State == UpdateState.Installing) installing.Show(updater.Release?.Version ?? "");
-            else installing.HideOverlay();
+            var isInstalling = updater.State == UpdateState.Installing;
+            if (isInstalling) installing.Show(updater.Release?.Version ?? ""); else installing.HideOverlay();
+            content.Effect = isInstalling ? new System.Windows.Media.Effects.BlurEffect { Radius = 14 } : null;
         }
 
         public TrafficChart Chart => chart;
