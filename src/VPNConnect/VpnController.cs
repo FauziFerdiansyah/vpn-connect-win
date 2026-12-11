@@ -570,6 +570,14 @@ namespace VPNConnect
             Changed?.Invoke();
         }
 
+        public void ClearLog()
+        {
+            Logs.Clear();
+            LogCleared?.Invoke();
+        }
+
+        public event Action LogCleared;
+
         void AddLog(string text)
         {
             var line = new LogLine { Time = DateTime.Now, Text = text };

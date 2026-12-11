@@ -259,65 +259,116 @@ namespace VPNConnect.Ui
         }
     }
 
-    /// <summary>Shown once after the app starts on a newer version: what changed, with a close button.</summary>
-    sealed class UpdatedCard : Border
+    /// <summary>Popup shown once after the app starts on a newer version: what changed.</summary>
+    sealed class UpdatedWindow : Window
     {
-        readonly StackPanel list = new StackPanel { Margin = new Thickness(4, 8, 0, 0) };
-        readonly TextBlock title;
+        static UpdatedWindow open;
+        readonly StackPanel list = new StackPanel();
+        readonly Border listCard;
+        readonly Spinner waiting = new Spinner(18) { Margin = new Thickness(0, 6, 0, 6) };
 
-        public UpdatedCard()
+        UpdatedWindow(string version)
         {
             var p = Theme.P;
-            CornerRadius = new CornerRadius(18);
-            Background = Theme.Vertical(p.GlassTop, p.GlassBottom);
-            BorderBrush = Theme.Vertical(p.EdgeHigh, p.EdgeLow);
-            BorderThickness = new Thickness(1);
-            Padding = new Thickness(14, 12, 10, 12);
-            var stack = new StackPanel();
-            var row = new DockPanel();
-            var close = new PillButton(new System.Windows.Shapes.Path
+            Title = L("Berhasil diperbarui ke versi ", "Updated to version ") + version;
+            Width = 360;
+            SizeToContent = SizeToContent.Height;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = System.Windows.Media.Brushes.Transparent;
+            Topmost = true;
+            ShowInTaskbar = false;
+            using (var icon = typeof(UpdatedWindow).Assembly.GetManifestResourceStream("app.ico"))
+                Icon = System.Windows.Media.Imaging.BitmapFrame.Create(icon, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+
+            var frame = new Grid { Margin = new Thickness(12) };
+            frame.Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.35 };
+            var backdrop = new Backdrop();
+            backdrop.Set(1, false, false);
+            frame.Children.Add(backdrop);
+            var stack = new StackPanel { Margin = new Thickness(24) };
+            TextElement.SetFontFamily(stack, Theme.Font);
+            var snail = new TurboSnail(96) { HorizontalAlignment = HorizontalAlignment.Center, Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 24, ShadowDepth = 0, Opacity = 0.4 } };
+            stack.Children.Add(snail);
+            var title = Theme.Text(L("Berhasil diperbarui", "Update complete"), 20, p.Ink, FontWeights.Bold);
+            title.HorizontalAlignment = HorizontalAlignment.Center;
+            title.Margin = new Thickness(0, 12, 0, 2);
+            stack.Children.Add(title);
+            var ver = Theme.Text(L("Versi ", "Version ") + version, 13, p.InkMuted, FontWeights.Medium);
+            ver.HorizontalAlignment = HorizontalAlignment.Center;
+            stack.Children.Add(ver);
+            var inner = new StackPanel();
+            inner.Children.Add(Theme.Text(L("Yang baru", "What's new"), 11.5, p.InkMuted, FontWeights.SemiBold));
+            inner.Children.Add(list);
+            listCard = Theme.Glass(16, inner, new Thickness(14));
+            listCard.Margin = new Thickness(0, 14, 0, 0);
+            listCard.Visibility = Visibility.Collapsed;
+            stack.Children.Add(listCard);
+            waiting.HorizontalAlignment = HorizontalAlignment.Center;
+            stack.Children.Add(waiting);
+            var note = Theme.Text(L("Pengaturan dan akun kamu tetap seperti sebelumnya.", "Your settings and account are unchanged."), 11.5, p.InkMuted);
+            note.TextAlignment = TextAlignment.Center;
+            note.Margin = new Thickness(0, 12, 0, 12);
+            stack.Children.Add(note);
+            var ok = PillButton.OfText(L("Oke", "OK"), true);
+            ok.HorizontalAlignment = HorizontalAlignment.Center;
+            ok.Padding = new Thickness(28, 6, 28, 6);
+            ok.Clicked += Close;
+            stack.Children.Add(ok);
+            frame.Children.Add(stack);
+            frame.SizeChanged += (s, e) => frame.Clip = new RectangleGeometry(new Rect(0, 0, frame.ActualWidth, frame.ActualHeight), 22, 22);
+            Content = frame;
+            MouseLeftButtonDown += (s, e) => { try { DragMove(); } catch (InvalidOperationException) { } };
+            PreviewKeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape || e.Key == System.Windows.Input.Key.Enter) Close(); };
+            Closed += (s, e) =>
             {
-                Data = Geometry.Parse("M 1,1 L 9,9 M 9,1 L 1,9"),
-                Stroke = Theme.Brush(p.InkMuted),
-                StrokeThickness = 1.8,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                Width = 10,
-                Height = 10,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            }, false, L("Tutup", "Close")) { Width = 28, Height = 28, MinHeight = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Top };
-            close.Clicked += () => Updater.Shared.DismissUpdated();
-            DockPanel.SetDock(close, Dock.Right);
-            row.Children.Add(close);
-            var snail = new TurboSnail(38) { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(snail, Dock.Left);
-            row.Children.Add(snail);
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            title = Theme.Text("", 13, p.Ink, FontWeights.SemiBold);
-            text.Children.Add(title);
-            text.Children.Add(Theme.Text(L("Pengaturan dan akun kamu tetap seperti sebelumnya.", "Your settings and account are unchanged."), 11.5, p.InkMuted));
-            row.Children.Add(text);
-            stack.Children.Add(row);
-            stack.Children.Add(list);
-            Child = stack;
+                open = null;
+                Updater.Shared.DismissUpdated();
+            };
+            Opacity = AppSettings.Current.Opacity;
         }
 
-        public void Update(string version, string[] highlights)
+        void SetHighlights(string[] highlights)
         {
             var p = Theme.P;
-            title.Text = L("Berhasil diperbarui ke versi " + version, "Updated to version " + version);
             list.Children.Clear();
-            list.Visibility = highlights.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             foreach (var line in highlights)
             {
-                var item = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-                var dot = new System.Windows.Shapes.Ellipse { Width = 5, Height = 5, Fill = Theme.Brush(p.AccentStrong), Margin = new Thickness(0, 6, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+                var item = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+                var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = Theme.Brush(p.AccentStrong), Margin = new Thickness(0, 6, 8, 0), VerticalAlignment = VerticalAlignment.Top };
                 DockPanel.SetDock(dot, Dock.Left);
                 item.Children.Add(dot);
-                item.Children.Add(Theme.Text(line, 11.5, p.Ink));
+                item.Children.Add(Theme.Text(Updates.Localized(line, !S.English), 13, p.Ink));
                 list.Children.Add(item);
             }
+            listCard.Visibility = highlights.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            waiting.Visibility = highlights.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>For the snapshot harness: the popup's content without opening a window.</summary>
+        internal static FrameworkElement ContentForSnapshot(string version, string[] highlights)
+        {
+            var window = new UpdatedWindow(version);
+            window.SetHighlights(highlights);
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            return content;
+        }
+
+        /// <summary>Opens the popup, or refreshes it when the highlights arrive from GitHub.</summary>
+        public static void ShowOrUpdate()
+        {
+            var updater = Updater.Shared;
+            if (updater.JustUpdatedVersion == null) return;
+            if (open == null)
+            {
+                open = new UpdatedWindow(updater.JustUpdatedVersion);
+                open.Show();
+                open.Activate();
+            }
+            open.SetHighlights(updater.JustUpdatedHighlights);
         }
     }
 

@@ -88,6 +88,10 @@ namespace VPNConnect
                             Save(panel, Path.Combine(dir, "update-" + step + "-" + suffix + ".png"), 360);
                         }
                         Updater.Shared.SimulateForSnapshot(UpdateState.Idle, null, null, 0, 0);
+                        var lines = new[] { "Encrypted .vpnc backup: export your setup and import it on a new computer / Cadangan .vpnc terenkripsi: ekspor pengaturan lalu impor di komputer baru", "Smoother update flow / Alur pembaruan lebih mulus" };
+                        S.English = !dark;
+                        Save(UpdatedWindow.ContentForSnapshot("1.0.6", lines), Path.Combine(dir, "updated-popup-" + suffix + ".png"), 384);
+                        S.English = false;
                         Save(new PanelView(failed), Path.Combine(dir, "panel-failed-" + suffix + ".png"), 360);
                         foreach (var english in new[] { false, true })
                         {

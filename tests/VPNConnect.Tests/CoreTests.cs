@@ -225,6 +225,9 @@ public class CoreTests
         var body = "## What's new\r\n- **Faster** updates\n* Fixed `bug`\nplain line\n- third\n- fourth\n- fifth";
         Assert.Equal(new[] { "Faster updates", "Fixed bug", "third", "fourth" }, Updates.Highlights(body));
         Assert.Empty(Updates.Highlights(null));
+        Assert.Equal("Pembaruan lebih cepat", Updates.Localized("Faster updates / Pembaruan lebih cepat", true));
+        Assert.Equal("Faster updates", Updates.Localized("Faster updates / Pembaruan lebih cepat", false));
+        Assert.Equal("Only one", Updates.Localized("Only one", true));
         Assert.Equal("x", Updates.ParseBody("{\"tag_name\":\"v1\",\"body\":\"x\"}"));
     }
 

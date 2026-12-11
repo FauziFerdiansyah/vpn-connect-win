@@ -78,6 +78,13 @@ namespace VPNConnect.Core
                 .Take(limit)
                 .ToArray();
 
+        /// <summary>Release notes carry "English / Indonesian" on one line; returns the half for the app's language.</summary>
+        public static string Localized(string line, bool indonesian)
+        {
+            var parts = (line ?? "").Split(new[] { " / " }, StringSplitOptions.None);
+            return parts.Length == 2 ? (indonesian ? parts[1] : parts[0]).Trim() : line;
+        }
+
         /// <summary>Just the body of a single release, for the after-update notice.</summary>
         public static string ParseBody(string json)
         {

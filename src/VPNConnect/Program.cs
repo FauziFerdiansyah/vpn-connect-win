@@ -140,6 +140,7 @@ namespace VPNConnect
             {
                 popup.Panel.RefreshUpdate();
                 settingsWindow?.RefreshUpdate();
+                UpdatedWindow.ShowOrUpdate();
             };
             Updater.Shared.Start();
             vpn.Launch();

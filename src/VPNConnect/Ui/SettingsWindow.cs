@@ -56,6 +56,7 @@ namespace VPNConnect.Ui
                 }
             };
             VpnController.Shared.Logged += line => { if (logBox != null) AppendLog(line); };
+            VpnController.Shared.LogCleared += RenderLog;
             Build();
         }
 
@@ -575,10 +576,43 @@ namespace VPNConnect.Ui
             return status;
         }
 
+        TextBox logSearch;
+        TextBlock logCount;
+
         UIElement LogSection()
         {
             var p = Theme.P;
             var s = new StackPanel();
+            var searchRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            logCount = Theme.Text("", 12, p.InkMuted);
+            logCount.VerticalAlignment = VerticalAlignment.Center;
+            logCount.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(logCount, Dock.Right);
+            searchRow.Children.Add(logCount);
+            logSearch = new TextBox
+            {
+                Padding = new Thickness(8, 6, 8, 6),
+                Background = Theme.Brush(p.Field),
+                Foreground = Theme.Brush(p.Ink),
+                CaretBrush = Theme.Brush(p.Ink),
+                BorderBrush = Theme.Brush(p.Hairline),
+                FontSize = 13,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(logSearch, L("Cari di log", "Search the log"));
+            var hint = Theme.Text(L("Cari di log", "Search the log"), 13, p.InkMuted);
+            hint.IsHitTestVisible = false;
+            hint.Margin = new Thickness(11, 0, 0, 0);
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            var searchBox = new Grid();
+            searchBox.Children.Add(logSearch);
+            searchBox.Children.Add(hint);
+            logSearch.TextChanged += (sender, e) =>
+            {
+                hint.Visibility = logSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                RenderLog();
+            };
+            searchRow.Children.Add(searchBox);
+            s.Children.Add(searchRow);
             logBox = new TextBox
             {
                 IsReadOnly = true,
@@ -592,31 +626,60 @@ namespace VPNConnect.Ui
                 BorderBrush = Theme.Brush(p.Hairline),
                 Margin = new Thickness(0, 8, 0, 8),
             };
-            var logs = VpnController.Shared.Logs;
-            logBox.Text = logs.Count == 0
-                ? L("Belum ada log. Baris dari OpenVPN muncul di sini setelah kamu menyambungkan VPN.", "No log yet. OpenVPN lines appear here after you connect the VPN.")
-                : string.Join("\n", logs.Select(Describe).ToArray());
-            logBox.ScrollToEnd();
             s.Children.Add(logBox);
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
             var copy = PillButton.OfText(L("Salin log", "Copy log"));
-            copy.HorizontalAlignment = HorizontalAlignment.Left;
-            copy.Margin = new Thickness(0, 0, 0, 8);
             copy.Clicked += () =>
             {
-                try { Clipboard.SetText(string.Join("\r\n", VpnController.Shared.Logs.Select(Describe).ToArray())); } catch (Exception) { }
+                try { Clipboard.SetText(string.Join("\r\n", ShownLogs().Select(Describe).ToArray())); } catch (Exception) { }
             };
-            s.Children.Add(copy);
+            var clear = PillButton.OfText(L("Bersihkan", "Clear"));
+            clear.Margin = new Thickness(8, 0, 0, 0);
+            clear.Clicked += () =>
+            {
+                logSearch.Text = "";
+                VpnController.Shared.ClearLog();
+            };
+            buttons.Children.Add(copy);
+            buttons.Children.Add(clear);
+            s.Children.Add(buttons);
+            RenderLog();
             return s;
+        }
+
+        System.Collections.Generic.IEnumerable<LogLine> ShownLogs()
+        {
+            var q = logSearch?.Text.Trim() ?? "";
+            var logs = VpnController.Shared.Logs;
+            return q.Length == 0 ? logs : logs.Where(l => l.Text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        void RenderLog()
+        {
+            if (logBox == null) return;
+            var all = VpnController.Shared.Logs;
+            var shown = ShownLogs().ToList();
+            var searching = (logSearch?.Text.Trim().Length ?? 0) > 0;
+            logCount.Text = searching ? L(shown.Count + " dari " + all.Count, shown.Count + " of " + all.Count) : "";
+            logBox.Text = all.Count == 0
+                ? L("Belum ada log. Baris dari OpenVPN muncul di sini setelah kamu menyambungkan VPN.", "No log yet. OpenVPN lines appear here after you connect the VPN.")
+                : shown.Count == 0 ? L("Tidak ada baris yang cocok.", "No matching lines.")
+                : string.Join("\n", shown.Select(Describe).ToArray());
+            if (!searching) logBox.ScrollToEnd();
         }
 
         static string Describe(LogLine l) => l.Time.ToString("HH:mm:ss") + "  " + l.Text;
 
         void AppendLog(LogLine line)
         {
-            if (VpnController.Shared.Logs.Count == 1) logBox.Clear();
+            var searching = logSearch != null && logSearch.Text.Trim().Length > 0;
+            if (searching || VpnController.Shared.Logs.Count == 1 || logBox.LineCount > 600)
+            {
+                RenderLog();
+                return;
+            }
             var atEnd = logBox.VerticalOffset + logBox.ViewportHeight >= logBox.ExtentHeight - 4;
-            logBox.AppendText((logBox.Text.Length > 0 ? "\n" : "") + Describe(line));
-            if (logBox.LineCount > 600) logBox.Text = string.Join("\n", VpnController.Shared.Logs.Select(Describe).ToArray());
+            logBox.AppendText("\n" + Describe(line));
             if (atEnd) logBox.ScrollToEnd();
         }
 
