@@ -46,6 +46,8 @@ namespace VPNConnect
         public event Action<LogLine> Logged;
         /// <summary>Progress markers for the --probe self-test.</summary>
         public event Action<string> Milestone;
+        /// <summary>Every management line, for the --probe report.</summary>
+        public event Action<string> Raw;
         public bool ForceDirect;
 
         AppSettings Settings => AppSettings.Current;
@@ -235,9 +237,9 @@ namespace VPNConnect
                 if (gen != generation) return;
                 TryDelete(PasswordPath);
                 Milestone?.Invoke("management");
-                client.Send("log on all");
                 client.Send("state on");
                 client.Send("bytecount 1");
+                client.Send("log on");
                 if (!wantsUp || hasPending) client.Send("signal SIGTERM");
             };
             client.Line += line => Handle(line, gen);
@@ -294,6 +296,7 @@ namespace VPNConnect
         void Handle(string line, int gen)
         {
             if (gen != generation || mgmt == null) return;
+            Raw?.Invoke(line);
             var ev = ManagementEvent.Parse(line);
             switch (ev.Kind)
             {
@@ -380,9 +383,6 @@ namespace VPNConnect
                     if (ev.Name.Contains("F")) lastFatal = ev.Detail;
                     break;
                 default:
-                    // History from "log on all" arrives as plain "time,flags,message" lines.
-                    var m = Regex.Match(line, @"^\d+,[A-Z]*,(.*)$");
-                    if (m.Success) Ingest(m.Groups[1].Value, gen);
                     break;
             }
         }

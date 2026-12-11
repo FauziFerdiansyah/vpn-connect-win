@@ -21,7 +21,7 @@ namespace VPNConnect.Core
     {
         static readonly string[] VirtualMarkers =
         {
-            "tap-windows", "tap-win32", "openvpn", "wintun", "ovpn-dco", "data channel offload", "hyper-v", "vmware",
+            "tap-windows", "tap-win32", "openvpn", "wintun", "ovpn-dco", "data channel offload", "hyper-v virtual", "vmware",
             "virtualbox", "npcap", "loopback", "pseudo", "wan miniport", "teredo", "isatap", "zerotier", "tailscale", "wireguard",
         };
 

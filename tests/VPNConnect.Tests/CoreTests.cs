@@ -184,6 +184,9 @@ public class CoreTests
         list[3].IsUp = true;
         Assert.Equal("Ethernet:192.168.2.3>192.168.2.1", NetPick.Fingerprint(list));
         Assert.Equal("", NetPick.Fingerprint(list.Take(2)));
+        // Inside a virtual machine the real NIC is a Hyper-V Network Adapter; only the host's vEthernet switch is virtual.
+        var guest = new NetCandidate { Name = "Ethernet", Description = "Microsoft Hyper-V Network Adapter", IsUp = true, Rank = 0, Ipv4 = "10.1.0.4", Gateway = "10.1.0.1" };
+        Assert.Equal("Ethernet:10.1.0.4>10.1.0.1", NetPick.Fingerprint(new[] { guest, list[4] }));
     }
 
     [Fact]

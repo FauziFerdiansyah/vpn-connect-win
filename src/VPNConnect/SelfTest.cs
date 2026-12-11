@@ -133,6 +133,7 @@ namespace VPNConnect
                 vpn.Start();
                 write("openvpn: " + (settings.OpenVpnPath ?? "not found") + ", elevated: " + OpenVpnLauncher.IsElevated + ", direct: " + direct);
                 vpn.Logged += line => write("log: " + line.Text);
+                vpn.Raw += line => { if (!line.StartsWith(">LOG:")) write("mgmt: " + line); };
                 var stopping = false;
                 Action finish = () =>
                 {
