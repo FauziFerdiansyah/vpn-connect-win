@@ -69,6 +69,26 @@ namespace VPNConnect.Core
             };
         }
 
+        /// <summary>The bullet points of a release body, without Markdown emphasis, for a short "what's new" list.</summary>
+        public static string[] Highlights(string body, int limit = 4) =>
+            (body ?? "").Replace("\r\n", "\n").Split('\n')
+                .Select(l => l.Trim())
+                .Where(l => l.StartsWith("- ", StringComparison.Ordinal) || l.StartsWith("* ", StringComparison.Ordinal))
+                .Select(l => l.Substring(2).Replace("**", "").Replace("`", ""))
+                .Take(limit)
+                .ToArray();
+
+        /// <summary>Just the body of a single release, for the after-update notice.</summary>
+        public static string ParseBody(string json)
+        {
+            try
+            {
+                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json ?? "")))
+                    return ((Release)new DataContractJsonSerializer(typeof(Release)).ReadObject(stream))?.Body ?? "";
+            }
+            catch (Exception) { return ""; }
+        }
+
         /// <summary>True when candidate is a higher dotted version than current ("1.0.10" &gt; "1.0.9"). Anything after a dash is ignored.</summary>
         public static bool IsNewer(string candidate, string current)
         {

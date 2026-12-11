@@ -27,6 +27,7 @@ namespace VPNConnect
         public string Host = "", Port = "", Proto = "tcp-client", ProfilePath = "", Username = "", OpenVpnOverride = "";
         public bool AutoConnect, AutoReconnect = true, AutoUpdate = true;
         public string Theme = "system", Language = "en";
+        public string LastRunVersion = "";
         public double Opacity = 1;
         public string Password = "", TotpSeed = "";
         /// <summary>Probe and snapshot runs work on an in-memory copy and must not touch the user's files.</summary>
@@ -57,6 +58,7 @@ namespace VPNConnect
                     AutoReconnect = get("autoReconnect", "1") == "1";
                     AutoUpdate = get("autoUpdate", "1") == "1";
                     Theme = get("theme", Theme);
+                    LastRunVersion = get("lastRunVersion", "");
                     Language = get("language", Language);
                     double opacity;
                     if (double.TryParse(get("opacity", "1"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out opacity))
@@ -82,7 +84,7 @@ namespace VPNConnect
                         { "host", Host }, { "port", Port }, { "proto", Proto }, { "profilePath", ProfilePath },
                         { "username", Username }, { "openvpnOverride", OpenVpnOverride },
                         { "autoConnect", AutoConnect ? "1" : "0" }, { "autoReconnect", AutoReconnect ? "1" : "0" }, { "autoUpdate", AutoUpdate ? "1" : "0" },
-                        { "theme", Theme }, { "language", Language },
+                        { "theme", Theme }, { "language", Language }, { "lastRunVersion", LastRunVersion },
                         { "opacity", Opacity.ToString(System.Globalization.CultureInfo.InvariantCulture) },
                     }.Select(kv => kv.Key + "=" + Uri.EscapeDataString(kv.Value ?? ""));
                     File.WriteAllLines(IniPath, lines.ToArray());

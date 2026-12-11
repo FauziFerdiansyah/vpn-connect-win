@@ -54,7 +54,7 @@ namespace VPNConnect.Ui
         readonly IVpnView vpn;
         TextBlock title, detail, hint, rxValue, rxUnit, txValue, txUnit, server, tunnel, totalDown, totalUp;
         PowerToggle toggle;
-        Border updateHolder;
+        Border updateHolder, updatedHolder;
         InstallingOverlay installing;
         StackPanel content;
         HeaderLogo logo;
@@ -115,6 +115,8 @@ namespace VPNConnect.Ui
             brand.Children.Add(name);
             header.Children.Add(brand);
             root.Children.Add(header);
+            updatedHolder = new Border { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+            root.Children.Add(updatedHolder);
             updateHolder = new Border { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
             root.Children.Add(updateHolder);
 
@@ -274,6 +276,13 @@ namespace VPNConnect.Ui
         public void RefreshUpdate()
         {
             var updater = Updater.Shared;
+            var announce = updater.JustUpdatedVersion != null && updater.State != UpdateState.Available && updater.State != UpdateState.Downloading && updater.State != UpdateState.Ready;
+            updatedHolder.Visibility = announce ? Visibility.Visible : Visibility.Collapsed;
+            if (announce)
+            {
+                if (updatedHolder.Child == null) updatedHolder.Child = new UpdatedCard();
+                ((UpdatedCard)updatedHolder.Child).Update(updater.JustUpdatedVersion, updater.JustUpdatedHighlights);
+            }
             var show = updater.Release != null && (updater.State == UpdateState.Available || updater.State == UpdateState.Downloading || updater.State == UpdateState.Ready);
             updateHolder.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             if (show)

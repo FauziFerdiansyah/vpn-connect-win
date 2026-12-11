@@ -259,6 +259,68 @@ namespace VPNConnect.Ui
         }
     }
 
+    /// <summary>Shown once after the app starts on a newer version: what changed, with a close button.</summary>
+    sealed class UpdatedCard : Border
+    {
+        readonly StackPanel list = new StackPanel { Margin = new Thickness(4, 8, 0, 0) };
+        readonly TextBlock title;
+
+        public UpdatedCard()
+        {
+            var p = Theme.P;
+            CornerRadius = new CornerRadius(18);
+            Background = Theme.Vertical(p.GlassTop, p.GlassBottom);
+            BorderBrush = Theme.Vertical(p.EdgeHigh, p.EdgeLow);
+            BorderThickness = new Thickness(1);
+            Padding = new Thickness(14, 12, 10, 12);
+            var stack = new StackPanel();
+            var row = new DockPanel();
+            var close = new PillButton(new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M 1,1 L 9,9 M 9,1 L 1,9"),
+                Stroke = Theme.Brush(p.InkMuted),
+                StrokeThickness = 1.8,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                Width = 10,
+                Height = 10,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            }, false, L("Tutup", "Close")) { Width = 28, Height = 28, MinHeight = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Top };
+            close.Clicked += () => Updater.Shared.DismissUpdated();
+            DockPanel.SetDock(close, Dock.Right);
+            row.Children.Add(close);
+            var snail = new TurboSnail(38) { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(snail, Dock.Left);
+            row.Children.Add(snail);
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            title = Theme.Text("", 13, p.Ink, FontWeights.SemiBold);
+            text.Children.Add(title);
+            text.Children.Add(Theme.Text(L("Pengaturan dan akun kamu tetap seperti sebelumnya.", "Your settings and account are unchanged."), 11.5, p.InkMuted));
+            row.Children.Add(text);
+            stack.Children.Add(row);
+            stack.Children.Add(list);
+            Child = stack;
+        }
+
+        public void Update(string version, string[] highlights)
+        {
+            var p = Theme.P;
+            title.Text = L("Berhasil diperbarui ke versi " + version, "Updated to version " + version);
+            list.Children.Clear();
+            list.Visibility = highlights.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            foreach (var line in highlights)
+            {
+                var item = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+                var dot = new System.Windows.Shapes.Ellipse { Width = 5, Height = 5, Fill = Theme.Brush(p.AccentStrong), Margin = new Thickness(0, 6, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+                DockPanel.SetDock(dot, Dock.Left);
+                item.Children.Add(dot);
+                item.Children.Add(Theme.Text(line, 11.5, p.Ink));
+                list.Children.Add(item);
+            }
+        }
+    }
+
     /// <summary>Covers the panel between "Install" and the restart.</summary>
     sealed class InstallingOverlay : Grid
     {

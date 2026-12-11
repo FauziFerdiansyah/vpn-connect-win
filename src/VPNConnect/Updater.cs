@@ -65,8 +65,43 @@ namespace VPNConnect
             }
         }
 
+        /// <summary>Set once after the app starts on a newer version than last time; the panel shows what changed.</summary>
+        public string JustUpdatedVersion { get; private set; }
+        public string[] JustUpdatedHighlights { get; private set; } = new string[0];
+
+        public void DismissUpdated()
+        {
+            JustUpdatedVersion = null;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Compares this version with the one that ran last time, so any update is announced once.</summary>
+        async void AnnounceIfUpdated()
+        {
+            var settings = AppSettings.Current;
+            var previous = settings.LastRunVersion;
+            if (previous != CurrentVersion)
+            {
+                settings.LastRunVersion = CurrentVersion;
+                settings.Save();
+            }
+            if (string.IsNullOrEmpty(previous) || !Updates.IsNewer(CurrentVersion, previous)) return;
+            JustUpdatedVersion = CurrentVersion;
+            Changed?.Invoke();
+            try
+            {
+                string json;
+                using (var client = Client()) json = await client.DownloadStringTaskAsync("https://api.github.com/repos/FauziFerdiansyah/vpn-connect-win/releases/tags/v" + CurrentVersion);
+                if (JustUpdatedVersion != CurrentVersion) return;
+                JustUpdatedHighlights = Updates.Highlights(Updates.ParseBody(json));
+                Changed?.Invoke();
+            }
+            catch (Exception) { }
+        }
+
         public void Start()
         {
+            AnnounceIfUpdated();
             var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             first.Tick += async (s, e) =>
             {

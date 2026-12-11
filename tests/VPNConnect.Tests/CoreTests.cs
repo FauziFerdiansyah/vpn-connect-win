@@ -220,6 +220,15 @@ public class CoreTests
     }
 
     [Fact]
+    public void ExtractsReleaseHighlights()
+    {
+        var body = "## What's new\r\n- **Faster** updates\n* Fixed `bug`\nplain line\n- third\n- fourth\n- fifth";
+        Assert.Equal(new[] { "Faster updates", "Fixed bug", "third", "fourth" }, Updates.Highlights(body));
+        Assert.Empty(Updates.Highlights(null));
+        Assert.Equal("x", Updates.ParseBody("{\"tag_name\":\"v1\",\"body\":\"x\"}"));
+    }
+
+    [Fact]
     public void ThemeContrastMeetsWcag()
     {
         foreach (var t in new[] { ThemeTokens.Light, ThemeTokens.Dark })
