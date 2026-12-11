@@ -3,20 +3,32 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Shapes;
 using VPNConnect.Core;
 using static VPNConnect.S;
 
 namespace VPNConnect.Ui
 {
-    /// <summary>Asks for the .vpnc passphrase; on export it also asks for it twice. Runs the slow key work off the UI thread.</summary>
+    /// <summary>
+    /// Asks for the .vpnc passphrase in one field with a show/hide eye, styled like the rest of the app.
+    /// Runs the slow key derivation off the UI thread.
+    /// </summary>
     sealed class PassphraseDialog : Window
     {
-        readonly PasswordBox first = new PasswordBox(), second = new PasswordBox();
-        readonly TextBlock error;
+        readonly PasswordBox hidden = new PasswordBox();
+        readonly TextBox shown = new TextBox { Visibility = Visibility.Collapsed };
+        readonly Border field;
+        readonly TextBlock error, requirement, okLabel;
+        readonly Path requirementIcon;
         readonly PillButton ok;
-        readonly StackPanel busy;
+        readonly Spinner spinner = new Spinner(14) { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 8, 0) };
         readonly bool export;
+        bool working;
         public Func<string, string> Work;
+
+        string Text => hidden.Visibility == Visibility.Visible ? hidden.Password : shown.Text;
 
         public PassphraseDialog(Window owner, bool export)
         {
@@ -27,75 +39,173 @@ namespace VPNConnect.Ui
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
             ShowInTaskbar = false;
             var p = Theme.P;
-            Background = Theme.Vertical(p.BgTop, p.BgBottom);
-            var stack = new StackPanel { Margin = new Thickness(22) };
+
+            var frame = new Grid { Margin = new Thickness(12), Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.35 } };
+            var backdrop = new Backdrop();
+            backdrop.Set(0.8, false, false);
+            frame.Children.Add(backdrop);
+            frame.SizeChanged += (s, e) => frame.Clip = new RectangleGeometry(new Rect(0, 0, frame.ActualWidth, frame.ActualHeight), 20, 20);
+            var stack = new StackPanel { Margin = new Thickness(24) };
             TextElement.SetFontFamily(stack, Theme.Font);
-            stack.Children.Add(Theme.Text(Title, 18, p.Ink, FontWeights.SemiBold));
-            var info = Theme.Text(export
-                ? L("Buat kata sandi untuk mengunci berkas ini, minimal " + Backup.MinPassphrase + " karakter. Kata sandi ini tidak disimpan di mana pun; tanpanya berkas tidak bisa dibuka.",
-                    "Create a passphrase to lock this file, at least " + Backup.MinPassphrase + " characters. It is not stored anywhere; without it the file cannot be opened.")
-                : L("Masukkan kata sandi yang dipakai saat berkas ini diekspor. Pengaturan di PC ini akan diganti isi cadangan.",
-                    "Enter the passphrase used when this file was exported. The settings on this PC will be replaced by the backup."), 12.5, p.InkMuted);
-            info.Margin = new Thickness(0, 8, 0, 12);
-            stack.Children.Add(info);
-            foreach (var box in export ? new[] { first, second } : new[] { first })
+
+            var header = new DockPanel();
+            var badge = new Grid { Width = 46, Height = 46, Margin = new Thickness(0, 0, 14, 0), Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 14, ShadowDepth = 2, Opacity = 0.4 } };
+            badge.Children.Add(new Ellipse { Fill = Theme.AccentGradient() });
+            badge.Children.Add(new Path
             {
-                box.Padding = new Thickness(8, 6, 8, 6);
-                box.Margin = new Thickness(0, 4, 0, 4);
-                box.Background = Theme.Brush(p.Field);
+                Data = Geometry.Parse(export
+                    ? "M 7,10 L 7,7 A 5,5 0 0 1 17,7 L 17,10 M 5,10 L 19,10 L 19,20 L 5,20 Z"
+                    : "M 12,3 L 12,14 M 7.5,9.5 L 12,14 L 16.5,9.5 M 4,15 L 4,20 L 20,20 L 20,15"),
+                Stroke = Theme.Brush(p.OnAccent),
+                StrokeThickness = 2.2,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Width = 24,
+                Height = 24,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            DockPanel.SetDock(badge, Dock.Left);
+            header.Children.Add(badge);
+            var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            titles.Children.Add(Theme.Text(Title, 18, p.Ink, FontWeights.Bold));
+            titles.Children.Add(Theme.Text(export ? L("Kunci berkas .vpnc dengan kata sandi", "Lock the .vpnc file with a passphrase") : L("Buka berkas .vpnc dari perangkat lain", "Open a .vpnc file from another device"), 12.5, p.InkMuted));
+            header.Children.Add(titles);
+            stack.Children.Add(header);
+
+            // Field: key glyph, the input, and an eye button that switches between hidden and visible text.
+            var row = new DockPanel();
+            var key = new Path { Data = Geometry.Parse("M 8,12 m -4,0 a 4,4 0 1 0 8,0 a 4,4 0 1 0 -8,0 M 12,12 L 21,12 M 18,12 L 18,15 M 15,12 L 15,14"), Stroke = Theme.Brush(p.InkMuted), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Width = 22, Height = 22, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(key, Dock.Left);
+            row.Children.Add(key);
+            var eye = new Path { Data = Geometry.Parse(EyeOpen), Stroke = Theme.Brush(p.InkMuted), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Width = 22, Height = 22 };
+            var eyeButton = new Border { Child = eye, Background = Brushes.Transparent, Cursor = Cursors.Hand, Padding = new Thickness(6), Focusable = true, ToolTip = L("Tampilkan", "Show") };
+            System.Windows.Automation.AutomationProperties.SetName(eyeButton, L("Tampilkan kata sandi", "Show passphrase"));
+            DockPanel.SetDock(eyeButton, Dock.Right);
+            row.Children.Add(eyeButton);
+            var inputs = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            foreach (var box in new Control[] { hidden, shown })
+            {
+                box.Background = Brushes.Transparent;
+                box.BorderThickness = new Thickness(0);
                 box.Foreground = Theme.Brush(p.Ink);
-                box.CaretBrush = Theme.Brush(p.Ink);
-                box.BorderBrush = Theme.Brush(p.Hairline);
-                box.PasswordChanged += (s, e) => Validate();
-                stack.Children.Add(Theme.Text(box == first ? L("Kata sandi cadangan", "Backup passphrase") : L("Ulangi kata sandi", "Repeat passphrase"), 12, p.InkMuted));
-                stack.Children.Add(box);
+                box.FontSize = 15;
+                box.VerticalContentAlignment = VerticalAlignment.Center;
+                inputs.Children.Add(box);
             }
+            hidden.CaretBrush = Theme.Brush(p.Ink);
+            shown.CaretBrush = Theme.Brush(p.Ink);
+            shown.FontFamily = Theme.Mono;
+            var placeholder = Theme.Text(export ? L("Buat kata sandi", "Create a passphrase") : L("Kata sandi berkas", "File passphrase"), 15, p.InkMuted);
+            placeholder.IsHitTestVisible = false;
+            placeholder.Margin = new Thickness(2, 0, 0, 0);
+            placeholder.VerticalAlignment = VerticalAlignment.Center;
+            inputs.Children.Add(placeholder);
+            row.Children.Add(inputs);
+            field = new Border { CornerRadius = new CornerRadius(12), Background = Theme.Brush(p.GlassTop), BorderBrush = Theme.Brush(p.Hairline), BorderThickness = new Thickness(1), Padding = new Thickness(14, 0, 8, 0), Height = 46, Margin = new Thickness(0, 18, 0, 8), Child = row };
+            stack.Children.Add(field);
+
+            Action changed = () =>
+            {
+                placeholder.Visibility = Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                error.Visibility = Visibility.Collapsed;
+                Validate();
+            };
+            hidden.PasswordChanged += (s, e) => changed();
+            shown.TextChanged += (s, e) => changed();
+            foreach (UIElement box in new UIElement[] { hidden, shown })
+            {
+                box.GotKeyboardFocus += (s, e) => { field.BorderBrush = Theme.AccentGradient(); field.BorderThickness = new Thickness(2); key.Stroke = Theme.Brush(p.AccentStrong); };
+                box.LostKeyboardFocus += (s, e) => { field.BorderBrush = Theme.Brush(p.Hairline); field.BorderThickness = new Thickness(1); key.Stroke = Theme.Brush(p.InkMuted); };
+            }
+            Action toggle = () =>
+            {
+                var show = hidden.Visibility == Visibility.Visible;
+                if (show) shown.Text = hidden.Password; else hidden.Password = shown.Text;
+                hidden.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+                shown.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                eye.Data = Geometry.Parse(show ? EyeClosed : EyeOpen);
+                eyeButton.ToolTip = show ? L("Sembunyikan", "Hide") : L("Tampilkan", "Show");
+                if (show) { shown.Focus(); shown.CaretIndex = shown.Text.Length; } else hidden.Focus();
+            };
+            eyeButton.MouseLeftButtonUp += (s, e) => toggle();
+            eyeButton.KeyDown += (s, e) => { if (e.Key == Key.Space || e.Key == Key.Enter) { toggle(); e.Handled = true; } };
+
+            var hint = new DockPanel();
+            requirementIcon = new Path { Width = 14, Height = 14, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Top, StrokeThickness = 1.6 };
+            DockPanel.SetDock(requirementIcon, Dock.Left);
+            if (export) hint.Children.Add(requirementIcon);
+            requirement = Theme.Text(export
+                ? L("Minimal " + Backup.MinPassphrase + " karakter. Catat kata sandinya; tanpa itu berkas tidak bisa dibuka.", "At least " + Backup.MinPassphrase + " characters. Write it down; the file cannot be opened without it.")
+                : L("Pakai kata sandi yang dibuat saat ekspor. Pengaturan di PC ini akan diganti isi cadangan.", "Use the passphrase made when exporting. The settings on this PC will be replaced by the backup."), 12, p.InkMuted);
+            hint.Children.Add(requirement);
+            stack.Children.Add(hint);
+
             error = Theme.Text("", 12.5, p.Danger);
-            error.Margin = new Thickness(0, 6, 0, 0);
+            error.Margin = new Thickness(0, 10, 0, 0);
             error.Visibility = Visibility.Collapsed;
             stack.Children.Add(error);
-            var row = new DockPanel { Margin = new Thickness(0, 16, 0, 0) };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+
+            var buttons = new DockPanel { Margin = new Thickness(0, 20, 0, 0) };
             var cancel = PillButton.OfText(L("Batal", "Cancel"));
-            cancel.Clicked += () => { DialogResult = false; };
-            ok = PillButton.OfText(export ? L("Ekspor", "Export") : L("Impor", "Import"), true);
-            ok.Margin = new Thickness(8, 0, 0, 0);
-            ok.Clicked += Run;
+            cancel.Clicked += () => { if (!working) DialogResult = false; };
+            DockPanel.SetDock(cancel, Dock.Left);
             buttons.Children.Add(cancel);
+            var okContent = new StackPanel { Orientation = Orientation.Horizontal };
+            okContent.Children.Add(spinner);
+            okLabel = Theme.Text(export ? L("Ekspor", "Export") : L("Impor", "Import"), 13, p.OnAccent, FontWeights.SemiBold);
+            okLabel.TextWrapping = TextWrapping.NoWrap;
+            okLabel.VerticalAlignment = VerticalAlignment.Center;
+            okContent.Children.Add(okLabel);
+            ok = new PillButton(okContent, true, okLabel.Text) { Padding = new Thickness(22, 6, 22, 6), HorizontalAlignment = HorizontalAlignment.Right };
+            ok.Clicked += Run;
             buttons.Children.Add(ok);
-            DockPanel.SetDock(buttons, Dock.Right);
-            row.Children.Add(buttons);
-            busy = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-            busy.Children.Add(new Spinner(16) { Margin = new Thickness(0, 0, 8, 0) });
-            busy.Children.Add(Theme.Text(export ? L("Mengenkripsi…", "Encrypting…") : L("Membuka…", "Opening…"), 12.5, p.InkMuted));
-            row.Children.Add(busy);
-            stack.Children.Add(row);
-            Content = stack;
-            Loaded += (s, e) => first.Focus();
+            stack.Children.Add(buttons);
+
+            frame.Children.Add(stack);
+            Content = frame;
+            Opacity = AppSettings.Current.Opacity;
+            Loaded += (s, e) => hidden.Focus();
+            MouseLeftButtonDown += (s, e) => { try { DragMove(); } catch (InvalidOperationException) { } };
             PreviewKeyDown += (s, e) =>
             {
-                if (e.Key == Key.Enter && ok.IsEnabled) Run();
-                if (e.Key == Key.Escape) DialogResult = false;
+                if (e.Key == Key.Enter && ok.IsEnabled) { Run(); e.Handled = true; }
+                if (e.Key == Key.Escape && !working) DialogResult = false;
             };
             Validate();
         }
 
+        const string EyeOpen = "M 2,12 C 5,6 19,6 22,12 C 19,18 5,18 2,12 Z M 12,12 m -3,0 a 3,3 0 1 0 6,0 a 3,3 0 1 0 -6,0";
+        const string EyeClosed = "M 2,12 C 5,6 19,6 22,12 C 19,18 5,18 2,12 Z M 4,20 L 20,4";
+
         void Validate()
         {
-            ok.IsEnabled = export ? first.Password.Length >= Backup.MinPassphrase && first.Password == second.Password : first.Password.Length > 0;
+            var p = Theme.P;
+            var long_ = Text.Length >= Backup.MinPassphrase;
+            ok.IsEnabled = !working && (export ? long_ : Text.Length > 0);
+            requirementIcon.Data = Geometry.Parse(long_ ? "M 7,7 m -6,0 a 6,6 0 1 0 12,0 a 6,6 0 1 0 -12,0 M 4,7.2 L 6.2,9.4 L 10,5" : "M 7,7 m -6,0 a 6,6 0 1 0 12,0 a 6,6 0 1 0 -12,0");
+            requirementIcon.Stroke = Theme.Brush(long_ ? p.AccentStrong : p.InkMuted);
         }
 
         async void Run()
         {
             if (!ok.IsEnabled || Work == null) return;
-            var secret = first.Password;
-            ok.IsEnabled = false;
-            busy.Visibility = Visibility.Visible;
+            var secret = Text;
+            working = true;
+            Validate();
+            spinner.Visibility = Visibility.Visible;
+            okLabel.Text = export ? L("Mengenkripsi…", "Encrypting…") : L("Membuka…", "Opening…");
             error.Visibility = Visibility.Collapsed;
             var problem = await System.Threading.Tasks.Task.Run(() => Work(secret));
-            busy.Visibility = Visibility.Collapsed;
+            working = false;
+            spinner.Visibility = Visibility.Collapsed;
+            okLabel.Text = export ? L("Ekspor", "Export") : L("Impor", "Import");
             if (problem == null)
             {
                 DialogResult = true;
@@ -104,6 +214,15 @@ namespace VPNConnect.Ui
             error.Text = problem;
             error.Visibility = Visibility.Visible;
             Validate();
+        }
+
+        /// <summary>For the snapshot harness: the dialog's content without opening a window.</summary>
+        internal static FrameworkElement ContentForSnapshot(bool export)
+        {
+            var dialog = new PassphraseDialog(null, export);
+            var content = (FrameworkElement)dialog.Content;
+            dialog.Content = null;
+            return content;
         }
     }
 }

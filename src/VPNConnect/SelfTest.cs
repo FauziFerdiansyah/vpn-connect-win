@@ -92,6 +92,8 @@ namespace VPNConnect
                         S.English = !dark;
                         Save(UpdatedWindow.ContentForSnapshot("1.0.6", lines), Path.Combine(dir, "updated-popup-" + suffix + ".png"), 384);
                         S.English = false;
+                        Save(PassphraseDialog.ContentForSnapshot(true), Path.Combine(dir, "backup-export-" + suffix + ".png"), 464);
+                        Save(PassphraseDialog.ContentForSnapshot(false), Path.Combine(dir, "backup-import-" + suffix + ".png"), 464);
                         Save(new PanelView(failed), Path.Combine(dir, "panel-failed-" + suffix + ".png"), 360);
                         foreach (var english in new[] { false, true })
                         {
