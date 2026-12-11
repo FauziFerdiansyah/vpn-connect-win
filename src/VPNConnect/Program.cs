@@ -16,6 +16,8 @@ namespace VPNConnect
         {
             var snapshot = Arg(args, "--snapshot");
             if (snapshot != null) return SelfTest.Snapshot(snapshot);
+            var updateFrom = Arg(args, "--update-test");
+            if (updateFrom != null) return SelfTest.UpdateTest(updateFrom, Arg(args, "--report") ?? "update.txt");
             var probe = Arg(args, "--probe");
             if (probe != null) return SelfTest.Probe(probe, Arg(args, "--report") ?? "probe.txt", args.Contains("--direct"));
 
@@ -134,6 +136,12 @@ namespace VPNConnect
             }));
             Microsoft.Win32.SystemEvents.SessionEnding += (s, e) => vpn.Disconnect();
 
+            Updater.Shared.Changed += () =>
+            {
+                popup.Panel.RefreshUpdate();
+                settingsWindow?.RefreshUpdate();
+            };
+            Updater.Shared.Start();
             vpn.Launch();
             if (AppSettings.Current.Missing().Count > 0) OpenSettings(false);
             else if (!background) popup.ShowNearTray();

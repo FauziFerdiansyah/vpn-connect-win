@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -108,6 +109,45 @@ namespace VPNConnect
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using (var file = File.Create(path)) encoder.Save(file);
+        }
+
+        /// <summary>
+        /// Pretends to be <paramref name="fromVersion"/>, then checks GitHub, downloads and verifies the latest setup,
+        /// and runs it silently, the same way the Update button does. Reports the installed version afterwards.
+        /// </summary>
+        public static int UpdateTest(string fromVersion, string reportPath)
+        {
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var report = new List<string>();
+            Action<string> write = line =>
+            {
+                report.Add(DateTime.Now.ToString("HH:mm:ss.fff") + " " + line);
+                File.WriteAllLines(reportPath, report.ToArray());
+            };
+            var code = 1;
+            app.Startup += async (s, e) =>
+            {
+                AppSettings.Current.Persist = false;
+                AppSettings.Current.AutoUpdate = true;
+                var updater = Updater.Shared;
+                updater.VersionOverride = fromVersion;
+                updater.Changed += () => write("state: " + updater.State + (updater.Release != null ? " " + updater.Release.Version + " sha256=" + updater.Release.Sha256 : "") + (updater.Error != null ? " (" + updater.Error + ")" : ""));
+                await updater.Check();
+                var setup = updater.State == UpdateState.Ready ? updater.Install() : null;
+                if (setup != null)
+                {
+                    await System.Threading.Tasks.Task.Run(() => setup.WaitForExit(180000));
+                    write("setup exit: " + (setup.HasExited ? setup.ExitCode.ToString() : "timeout"));
+                    var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "VPN Connect", "VPNConnect.exe");
+                    var version = File.Exists(installed) ? FileVersionInfo.GetVersionInfo(installed).ProductVersion : "missing";
+                    write("installed version: " + version);
+                    code = setup.HasExited && setup.ExitCode == 0 && version != null && version.StartsWith(updater.Release.Version) ? 0 : 1;
+                }
+                write(code == 0 ? "PASS" : "FAIL");
+                app.Shutdown(code);
+            };
+            app.Run();
+            return code;
         }
 
         public static int Probe(string profile, string reportPath, bool direct)

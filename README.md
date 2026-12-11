@@ -32,6 +32,7 @@ Ketiganya memakai cara login, perilaku sambung ulang, dan tampilan yang sama.
 - **Tidak perlu jalan sebagai admin.** OpenVPN dijalankan lewat layanan interaktif resminya, jadi tidak ada jendela UAC setiap kali menyambung.
 - **Installer lengkap.** OpenVPN resmi ikut dipasang kalau belum ada: 2.7.10 untuk Windows 10/11, 2.6.23 untuk Windows 8/8.1.
 - **Grafik lalu lintas langsung.** Unduh dan unggah 60 detik terakhir, bergerak mulus.
+- **Pembaruan dari dalam app.** Versi baru di halaman Releases dicek dan diunduh otomatis, lalu dipasang dengan satu klik "Perbarui" tanpa instal ulang manual. Unduhan diverifikasi dengan hash SHA-256 dari GitHub, dan VPN tersambung lagi setelah app dibuka ulang.
 - **Log aplikasi** yang bisa disalin, berguna saat bertanya ke admin VPN.
 - **Tema terang, gelap, dan otomatis**, bahasa Indonesia dan Inggris, transparansi jendela bisa diatur.
 

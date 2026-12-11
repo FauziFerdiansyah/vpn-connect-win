@@ -190,6 +190,36 @@ public class CoreTests
     }
 
     [Fact]
+    public void ComparesVersions()
+    {
+        Assert.True(Updates.IsNewer("1.0.2", "1.0.1"));
+        Assert.True(Updates.IsNewer("v1.0.10", "1.0.9"));
+        Assert.True(Updates.IsNewer("1.1", "1.0.9"));
+        Assert.False(Updates.IsNewer("1.0.1", "1.0.1"));
+        Assert.False(Updates.IsNewer("1.0", "1.0.0"));
+        Assert.False(Updates.IsNewer("1.0.0", "1.0.1"));
+        Assert.False(Updates.IsNewer("", "1.0.0"));
+        Assert.False(Updates.IsNewer("1.0.1-beta", "1.0.1"));
+    }
+
+    [Fact]
+    public void ParsesLatestRelease()
+    {
+        var json = "{\"tag_name\":\"v1.0.2\",\"body\":\"Notes\",\"html_url\":\"https://github.com/o/r/releases/tag/v1.0.2\",\"draft\":false,\"prerelease\":false,\"assets\":["
+                   + "{\"name\":\"notes.txt\",\"browser_download_url\":\"https://example.com/notes.txt\",\"digest\":null},"
+                   + "{\"name\":\"VPN-Connect-Setup-1.0.2.exe\",\"browser_download_url\":\"https://example.com/s.exe\",\"digest\":\"sha256:BFE7714B56277BBC7695E47F7ACFC73C7B8B1F5144886E6CE106F22568085C4A\",\"size\":1}],\"extra\":{\"x\":1}}";
+        var r = Updates.ParseLatest(json, ".exe");
+        Assert.NotNull(r);
+        Assert.Equal("1.0.2", r.Version);
+        Assert.Equal("VPN-Connect-Setup-1.0.2.exe", r.AssetName);
+        Assert.Equal("https://example.com/s.exe", r.AssetUrl);
+        Assert.Equal("bfe7714b56277bbc7695e47f7acfc73c7b8b1f5144886e6ce106f22568085c4a", r.Sha256);
+        Assert.Null(Updates.ParseLatest(json, ".dmg"));
+        Assert.Null(Updates.ParseLatest(json.Replace("\"prerelease\":false", "\"prerelease\":true"), ".exe"));
+        Assert.Null(Updates.ParseLatest("not json", ".exe"));
+    }
+
+    [Fact]
     public void ThemeContrastMeetsWcag()
     {
         foreach (var t in new[] { ThemeTokens.Light, ThemeTokens.Dark })

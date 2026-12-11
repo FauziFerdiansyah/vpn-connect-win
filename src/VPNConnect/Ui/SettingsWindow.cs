@@ -82,6 +82,7 @@ namespace VPNConnect.Ui
             stack.Children.Add(Section(L("Impor dari CLI vpn-m1", "Import from the vpn-m1 CLI"), ImportSection()));
             stack.Children.Add(Section(L("Perilaku", "Behavior"), BehaviorSection()));
             stack.Children.Add(Section(L("Tampilan", "Appearance"), AppearanceSection()));
+            stack.Children.Add(Section(L("Pembaruan", "Updates"), UpdateSection()));
             logSection = Section("Log", LogSection());
             stack.Children.Add(logSection);
             stack.Children.Add(Section(L("Tutup app", "Close the app"), QuitSection()));
@@ -410,6 +411,64 @@ namespace VPNConnect.Ui
             sliderRow.Children.Add(value);
             s.Children.Add(Field(L("Transparansi aplikasi (0 sampai 70%)", "App transparency (0 to 70%)"), sliderRow));
             return s;
+        }
+
+        StackPanel updateBody;
+
+        UIElement UpdateSection()
+        {
+            updateBody = new StackPanel();
+            RefreshUpdate();
+            return updateBody;
+        }
+
+        public void RefreshUpdate()
+        {
+            if (updateBody == null) return;
+            var p = Theme.P;
+            var updater = Updater.Shared;
+            updateBody.Children.Clear();
+            updateBody.Children.Add(Field(L("Versi saat ini", "Current version"), Theme.Text(updater.CurrentVersion, 13, p.Ink)));
+            updateBody.Children.Add(SwitchRow(L("Unduh pembaruan otomatis", "Download updates automatically"), Settings.AutoUpdate, v =>
+            {
+                Settings.AutoUpdate = v;
+                Settings.Save();
+            }, L("Versi baru diunduh di latar belakang. Klik Perbarui untuk memasang; Windows meminta izin admin sekali, lalu app dibuka ulang sendiri.",
+                 "New versions download in the background. Click Update to install; Windows asks for admin approval once, then the app restarts by itself.")));
+            string status;
+            switch (updater.State)
+            {
+                case UpdateState.Checking: status = L("Mengecek…", "Checking…"); break;
+                case UpdateState.UpToDate: status = L("Sudah versi terbaru", "You have the latest version"); break;
+                case UpdateState.Available: status = L("Versi " + updater.Release.Version + " tersedia", "Version " + updater.Release.Version + " available"); break;
+                case UpdateState.Downloading: status = L("Mengunduh versi " + updater.Release.Version + "…", "Downloading version " + updater.Release.Version + "…"); break;
+                case UpdateState.Ready: status = L("Versi " + updater.Release.Version + " siap dipasang", "Version " + updater.Release.Version + " is ready to install"); break;
+                case UpdateState.Installing: status = L("Memasang…", "Installing…"); break;
+                case UpdateState.Failed: status = updater.Error; break;
+                default: status = L("Belum dicek", "Not checked yet"); break;
+            }
+            if (updater.Error != null && updater.State != UpdateState.Failed) status += " " + updater.Error;
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            if (updater.State == UpdateState.Available || updater.State == UpdateState.Ready)
+            {
+                var now = PillButton.OfText(L("Perbarui sekarang", "Update now"), true);
+                now.Margin = new Thickness(8, 0, 0, 0);
+                now.Clicked += async () => await updater.UpdateNow();
+                buttons.Children.Add(now);
+            }
+            var check = PillButton.OfText(L("Cek update", "Check for updates"));
+            check.Margin = new Thickness(8, 0, 0, 0);
+            check.IsEnabled = updater.State != UpdateState.Checking && updater.State != UpdateState.Downloading && updater.State != UpdateState.Installing;
+            check.Clicked += async () => await updater.Check();
+            buttons.Children.Add(check);
+            buttons.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(buttons, Dock.Right);
+            row.Children.Add(buttons);
+            var text = Theme.Text(status ?? "", 12.5, updater.State == UpdateState.Failed ? p.Danger : p.InkMuted);
+            text.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(text);
+            updateBody.Children.Add(row);
         }
 
         UIElement LogSection()

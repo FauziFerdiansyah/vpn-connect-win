@@ -52,6 +52,8 @@ Name: "{autodesktop}\VPN Connect"; Filename: "{app}\{#AppExe}"; Tasks: desktopic
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,VPN Connect}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; The in-app updater runs the setup silently with /RELAUNCH=1 and expects the app back afterwards.
+Filename: "{app}\{#AppExe}"; Parameters: "--background"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
 
 [Code]
 var
@@ -163,6 +165,11 @@ begin
   else if Code <> 0 then
     SuppressibleMsgBox('OpenVPN could not be installed (msiexec code ' + IntToStr(Code) + ').' + #13#10 +
                        'Install OpenVPN Community from https://openvpn.net/community-downloads/ and then open VPN Connect.', mbError, MB_OK, IDOK);
+end;
+
+function RelaunchRequested: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|0}') = '1');
 end;
 
 function NeedRestart: Boolean;

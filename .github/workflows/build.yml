@@ -80,6 +80,16 @@ jobs:
           if ($p.ExitCode -ne 0) { exit 1 }
           Get-Process openvpn -ErrorAction SilentlyContinue | Stop-Process -Force
 
+      - name: In-app update (pretend to be 1.0.0, install the latest GitHub release)
+        timeout-minutes: 6
+        run: |
+          # Run from the build folder: the setup replaces the copy in Program Files.
+          $p = Start-Process src\VPNConnect\bin\Release\net45\VPNConnect.exe -ArgumentList '--update-test', '1.0.0', '--report', "$pwd\update-test.txt" -PassThru
+          $done = $p.WaitForExit(300000)
+          if (Test-Path update-test.txt) { Get-Content update-test.txt }
+          if (-not $done) { "update test did not exit"; Stop-Process -Id $p.Id -Force; exit 1 }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
       - name: Uninstall
         run: |
           $p = Start-Process "$env:ProgramFiles\VPN Connect\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
@@ -94,6 +104,7 @@ jobs:
             installer/Output/*.exe
             snapshots/
             probe-*.txt
+            update-test.txt
             setup.log
             openvpn-install.log
 

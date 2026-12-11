@@ -105,7 +105,9 @@ namespace VPNConnect
         public void Launch()
         {
             TerminateStale();
-            if (Settings.AutoConnect && Settings.Missing().Count == 0) Connect();
+            var resume = Updater.TakeResumeMarker();
+            if (resume) Note(L("Diperbarui ke versi " + Updater.Shared.CurrentVersion + ", menyambung lagi", "Updated to version " + Updater.Shared.CurrentVersion + ", reconnecting"));
+            if ((Settings.AutoConnect || resume) && Settings.Missing().Count == 0) Connect();
         }
 
         public void Toggle()
