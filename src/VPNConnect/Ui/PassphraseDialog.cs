@@ -35,7 +35,7 @@ namespace VPNConnect.Ui
             this.export = export;
             Owner = owner;
             Title = export ? L("Ekspor cadangan", "Export backup") : L("Impor cadangan", "Import backup");
-            Width = 440;
+            Width = 384;
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -53,32 +53,18 @@ namespace VPNConnect.Ui
             var stack = new StackPanel { Margin = new Thickness(24) };
             TextElement.SetFontFamily(stack, Theme.Font);
 
-            var header = new DockPanel();
-            var badge = new Grid { Width = 46, Height = 46, Margin = new Thickness(0, 0, 14, 0), Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 14, ShadowDepth = 2, Opacity = 0.4 } };
-            badge.Children.Add(new Ellipse { Fill = Theme.AccentGradient() });
-            badge.Children.Add(new Path
-            {
-                Data = Geometry.Parse(export
-                    ? "M 7,10 L 7,7 A 5,5 0 0 1 17,7 L 17,10 M 5,10 L 19,10 L 19,20 L 5,20 Z"
-                    : "M 12,3 L 12,14 M 7.5,9.5 L 12,14 L 16.5,9.5 M 4,15 L 4,20 L 20,20 L 20,15"),
-                Stroke = Theme.Brush(p.OnAccent),
-                StrokeThickness = 2.2,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round,
-                Width = 24,
-                Height = 24,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            DockPanel.SetDock(badge, Dock.Left);
-            header.Children.Add(badge);
-            var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            titles.Children.Add(Theme.Text(Title, 18, p.Ink, FontWeights.Bold));
-            titles.Children.Add(Theme.Text(export ? L("Kunci berkas .vpnc dengan kata sandi", "Lock the .vpnc file with a passphrase") : L("Buka berkas .vpnc dari perangkat lain", "Open a .vpnc file from another device"), 12.5, p.InkMuted));
-            header.Children.Add(titles);
-            stack.Children.Add(header);
-
+            // Same look as the "update complete" popup: snail on top, centered title, a glass card, centered buttons.
+            var snail = new TurboSnail(88) { HorizontalAlignment = HorizontalAlignment.Center, Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 24, ShadowDepth = 0, Opacity = 0.4 } };
+            stack.Children.Add(snail);
+            var heading = Theme.Text(Title, 20, p.Ink, FontWeights.Bold);
+            heading.HorizontalAlignment = HorizontalAlignment.Center;
+            heading.Margin = new Thickness(0, 12, 0, 2);
+            stack.Children.Add(heading);
+            var sub = Theme.Text(export ? L("Kunci berkas .vpnc dengan kata sandi", "Lock the .vpnc file with a passphrase") : L("Buka berkas .vpnc dari perangkat lain", "Open a .vpnc file from another device"), 13, p.InkMuted, FontWeights.Medium);
+            sub.HorizontalAlignment = HorizontalAlignment.Center;
+            sub.TextAlignment = TextAlignment.Center;
+            stack.Children.Add(sub);
+            var card = new StackPanel();
             // Field: key glyph, the input, and an eye button that switches between hidden and visible text.
             var row = new DockPanel();
             var key = new Path { Data = Geometry.Parse("M 8,12 m -4,0 a 4,4 0 1 0 8,0 a 4,4 0 1 0 -8,0 M 12,12 L 21,12 M 18,12 L 18,15 M 15,12 L 15,14"), Stroke = Theme.Brush(p.InkMuted), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Width = 22, Height = 22, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -108,8 +94,8 @@ namespace VPNConnect.Ui
             placeholder.VerticalAlignment = VerticalAlignment.Center;
             inputs.Children.Add(placeholder);
             row.Children.Add(inputs);
-            field = new Border { CornerRadius = new CornerRadius(12), Background = Theme.Brush(p.GlassTop), BorderBrush = Theme.Brush(p.Hairline), BorderThickness = new Thickness(1), Padding = new Thickness(14, 0, 8, 0), Height = 46, Margin = new Thickness(0, 18, 0, 8), Child = row };
-            stack.Children.Add(field);
+            field = new Border { CornerRadius = new CornerRadius(12), Background = Theme.Brush(p.GlassTop), BorderBrush = Theme.Brush(p.Hairline), BorderThickness = new Thickness(1), Padding = new Thickness(14, 0, 8, 0), Height = 46, Margin = new Thickness(0, 0, 0, 10), Child = row };
+            card.Children.Add(field);
 
             Action changed = () =>
             {
@@ -141,21 +127,31 @@ namespace VPNConnect.Ui
             requirementIcon = new Path { Width = 14, Height = 14, Margin = new Thickness(0, 1, 6, 0), VerticalAlignment = VerticalAlignment.Top, StrokeThickness = 1.6 };
             DockPanel.SetDock(requirementIcon, Dock.Left);
             if (export) hint.Children.Add(requirementIcon);
+            else
+            {
+                var dot = new Ellipse { Width = 6, Height = 6, Fill = Theme.Brush(p.AccentStrong), Margin = new Thickness(0, 6, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+                DockPanel.SetDock(dot, Dock.Left);
+                hint.Children.Add(dot);
+            }
             requirement = Theme.Text(export
                 ? L("Minimal " + Backup.MinPassphrase + " karakter. Catat kata sandinya; tanpa itu berkas tidak bisa dibuka.", "At least " + Backup.MinPassphrase + " characters. Write it down; the file cannot be opened without it.")
                 : L("Pakai kata sandi yang dibuat saat ekspor. Pengaturan di PC ini akan diganti isi cadangan.", "Use the passphrase made when exporting. The settings on this PC will be replaced by the backup."), 12, p.InkMuted);
             hint.Children.Add(requirement);
-            stack.Children.Add(hint);
+            card.Children.Add(hint);
+            var glass = Theme.Glass(16, card, new Thickness(14));
+            glass.Margin = new Thickness(0, 14, 0, 0);
+            stack.Children.Add(glass);
 
             error = Theme.Text("", 12.5, p.Danger);
             error.Margin = new Thickness(0, 10, 0, 0);
+            error.TextAlignment = TextAlignment.Center;
             error.Visibility = Visibility.Collapsed;
             stack.Children.Add(error);
 
-            var buttons = new DockPanel { Margin = new Thickness(0, 20, 0, 0) };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
             var cancel = PillButton.OfText(L("Batal", "Cancel"));
+            cancel.Margin = new Thickness(0, 0, 10, 0);
             cancel.Clicked += () => { if (!working) DialogResult = false; };
-            DockPanel.SetDock(cancel, Dock.Left);
             buttons.Children.Add(cancel);
             var okContent = new StackPanel { Orientation = Orientation.Horizontal };
             okContent.Children.Add(spinner);
@@ -163,7 +159,7 @@ namespace VPNConnect.Ui
             okLabel.TextWrapping = TextWrapping.NoWrap;
             okLabel.VerticalAlignment = VerticalAlignment.Center;
             okContent.Children.Add(okLabel);
-            ok = new PillButton(okContent, true, okLabel.Text) { Padding = new Thickness(22, 6, 22, 6), HorizontalAlignment = HorizontalAlignment.Right };
+            ok = new PillButton(okContent, true, okLabel.Text) { Padding = new Thickness(22, 6, 22, 6) };
             ok.Clicked += Run;
             buttons.Children.Add(ok);
             stack.Children.Add(buttons);
