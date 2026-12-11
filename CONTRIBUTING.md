@@ -23,6 +23,10 @@ dotnet build src/VPNConnect -c Release
 
 Hasilnya `src/VPNConnect/bin/Release/net45/VPNConnect.exe`. Untuk menyambung, OpenVPN Community harus terpasang (installer VPN Connect memasangnya otomatis).
 
+## Rilis dan pembaruan otomatis
+
+Maintainer merilis versi baru dengan menaikkan `<Version>` di `src/VPNConnect/VPNConnect.csproj` lalu mendorong tag `v<versi>`; CI membangun installer dan menerbitkannya di Releases. App yang sudah terpasang mengecek rilis terbaru, mencocokkan hash SHA-256 dari GitHub, lalu memasangnya diam-diam. Uji alur ini lewat `VPNConnect.exe --update-test 1.0.0` (dijalankan otomatis di CI).
+
 ## Alur pull request
 
 1. Fork repo ini dan buat branch dari `main`, misalnya `fix/reconnect-loop` atau `feat/widget`.
