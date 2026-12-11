@@ -148,10 +148,16 @@ begin
   Msi := OpenVpnMsi;
   ExtractTemporaryFile(Msi);
   WizardForm.StatusLabel.Caption := 'Installing OpenVPN (' + Msi + ')...';
-  { Skip the OpenVPN GUI autostart: VPN Connect is the tray app. Retry with defaults if the package refuses. }
-  Code := RunMsi(Msi, 'REMOVE=OpenVPN.GUI.OnLogon');
-  if (Code <> 0) and (Code <> 3010) and (Code <> 1641) then
+  { Only the engine, the interactive service, and the drivers: VPN Connect is the tray app, so the OpenVPN GUI
+    is left out. Setting ADDLOCAL replaces the package's default selection, so every needed feature is listed. }
+  if Pos('2.6.', Msi) > 0 then
+    Code := RunMsi(Msi, 'ADDLOCAL=OpenVPN,OpenVPN.Service,Drivers,Drivers.TAPWindows6,Drivers.Wintun')
+  else
+    Code := RunMsi(Msi, 'ADDLOCAL=OpenVPN,OpenVPN.Service,Drivers,Drivers.TAPWindows6,Drivers.OvpnDco');
+  if ((Code <> 0) and (Code <> 3010) and (Code <> 1641)) or not OpenVpnInstalled then
     Code := RunMsi(Msi, '');
+  if ((Code = 0) or (Code = 3010) or (Code = 1641)) and not OpenVpnInstalled then
+    Code := -2;
   if (Code = 3010) or (Code = 1641) then
     RestartNeeded := True
   else if Code <> 0 then
