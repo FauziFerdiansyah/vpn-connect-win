@@ -48,6 +48,9 @@ jobs:
           $setup = Get-ChildItem installer\Output\*.exe | Select-Object -First 1
           $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$pwd\setup.log" -Wait -PassThru
           "setup exit $($p.ExitCode)"
+          Select-String -Path setup.log -Pattern msiexec
+          $msiLog = "$env:ProgramFiles\VPN Connect\openvpn-install.log"
+          if (Test-Path $msiLog) { Copy-Item $msiLog openvpn-install.log; Select-String -Path $msiLog -Pattern 'Return value 3|Error \d+|Installation success or error status' | Select-Object -First 20 }
           if ($p.ExitCode -ne 0) { Get-Content setup.log -Tail 60; exit 1 }
           if (-not (Test-Path "$env:ProgramFiles\VPN Connect\VPNConnect.exe")) { Get-Content setup.log -Tail 60; exit 1 }
           Get-Service OpenVPNServiceInteractive
@@ -80,6 +83,7 @@ jobs:
             snapshots/
             probe-*.txt
             setup.log
+            openvpn-install.log
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')

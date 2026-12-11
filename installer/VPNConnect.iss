@@ -43,6 +43,9 @@ Source: "{#Bin}\{#AppExe}.config"; DestDir: "{app}"; Flags: ignoreversion
 Source: "THIRD-PARTY.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "deps\*.msi"; DestDir: "{tmp}"; Flags: dontcopy
 
+[UninstallDelete]
+Type: files; Name: "{app}\openvpn-install.log"
+
 [Icons]
 Name: "{autoprograms}\VPN Connect"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\VPN Connect"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
@@ -123,6 +126,19 @@ begin
   Result := '';
 end;
 
+function RunMsi(Msi, Extra: String): Integer;
+var
+  Code: Integer;
+  Params: String;
+begin
+  Params := '/i "' + ExpandConstant('{tmp}\') + Msi + '" /passive /norestart ' + Extra + ' /l*v "' + ExpandConstant('{app}\openvpn-install.log') + '"';
+  Log('msiexec ' + Params);
+  if not Exec(ExpandConstant('{sys}\msiexec.exe'), Params, '', SW_SHOW, ewWaitUntilTerminated, Code) then
+    Code := -1;
+  Log('msiexec exit code ' + IntToStr(Code));
+  Result := Code;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Msi: String;
@@ -132,9 +148,10 @@ begin
   Msi := OpenVpnMsi;
   ExtractTemporaryFile(Msi);
   WizardForm.StatusLabel.Caption := 'Installing OpenVPN (' + Msi + ')...';
-  if not Exec(ExpandConstant('{sys}\msiexec.exe'), '/i "' + ExpandConstant('{tmp}\') + Msi + '" /passive /norestart REMOVE=OpenVPN.GUI.OnLogon',
-              '', SW_SHOW, ewWaitUntilTerminated, Code) then
-    Code := -1;
+  { Skip the OpenVPN GUI autostart: VPN Connect is the tray app. Retry with defaults if the package refuses. }
+  Code := RunMsi(Msi, 'REMOVE=OpenVPN.GUI.OnLogon');
+  if (Code <> 0) and (Code <> 3010) and (Code <> 1641) then
+    Code := RunMsi(Msi, '');
   if (Code = 3010) or (Code = 1641) then
     RestartNeeded := True
   else if Code <> 0 then
