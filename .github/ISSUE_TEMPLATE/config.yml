@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Pertanyaan dan diskusi
+    url: https://github.com/FauziFerdiansyah/vpn-connect-win/discussions
+    about: Tanya cara pakai, minta bantuan konfigurasi, atau sekadar ngobrol.
+  - name: Laporkan celah keamanan
+    url: https://github.com/FauziFerdiansyah/vpn-connect-win/security/advisories/new
+    about: Jangan buka issue publik untuk celah keamanan. Laporkan secara privat di sini.

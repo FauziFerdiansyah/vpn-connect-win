@@ -1,0 +1,46 @@
+name: Laporan bug
+description: Ada yang tidak berjalan seperti seharusnya.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih sudah melapor. **Jangan tempel password, TOTP seed, isi file .ovpn, atau alamat server pribadi** di sini; samarkan dulu.
+  - type: textarea
+    id: what
+    attributes:
+      label: Apa yang terjadi?
+      description: Ceritakan singkat, termasuk apa yang Anda harapkan terjadi.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah untuk mengulang
+      placeholder: |
+        1. Klik ikon siput di tray
+        2. Nyalakan sakelar
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versi aplikasi
+      description: Terlihat di Settings > Apps, atau properti VPNConnect.exe.
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: PC dan versi Windows
+      placeholder: ThinkPad T480, Windows 10 22H2
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log aplikasi
+      description: Buka Pengaturan, bagian Log, lalu klik "Salin log". Samarkan alamat IP atau nama server sebelum menempel.
+      render: text

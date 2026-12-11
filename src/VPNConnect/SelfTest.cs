@@ -38,7 +38,7 @@ namespace VPNConnect
             settings.Persist = false;
             settings.Host = "vpn.contoh.id";
             settings.Port = "443";
-            settings.Username = "fauzi";
+            settings.Username = "pengguna";
             settings.Password = "secret";
             settings.TotpSeed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
             var now = DateTime.UtcNow;
