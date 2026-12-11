@@ -1,0 +1,8 @@
+bin/
+obj/
+installer/deps/
+installer/Output/
+snapshots/
+*.user
+.vs/
+.DS_Store

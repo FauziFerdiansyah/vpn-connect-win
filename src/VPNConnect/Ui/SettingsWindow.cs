@@ -1,0 +1,470 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Threading;
+using VPNConnect.Core;
+using static VPNConnect.S;
+
+namespace VPNConnect.Ui
+{
+    /// <summary>The app window: server, account, behavior, appearance, and the log. Closing it keeps the VPN running.</summary>
+    sealed class SettingsWindow : Window
+    {
+        public event Action QuitRequested;
+        readonly Grid root = new Grid();
+        readonly Backdrop backdrop = new Backdrop();
+        ScrollViewer scroller;
+        StackPanel setupHolder;
+        TextBox logBox;
+        TextBlock codeText, importFeedback;
+        FrameworkElement logSection;
+        readonly DispatcherTimer saveSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        readonly DispatcherTimer ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+
+        AppSettings Settings => AppSettings.Current;
+
+        public SettingsWindow()
+        {
+            Title = "VPN Connect";
+            Width = 600;
+            Height = 760;
+            MinWidth = 520;
+            MinHeight = 480;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            using (var icon = typeof(SettingsWindow).Assembly.GetManifestResourceStream("app.ico"))
+                Icon = System.Windows.Media.Imaging.BitmapFrame.Create(icon, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            Content = root;
+            saveSoon.Tick += (s, e) =>
+            {
+                saveSoon.Stop();
+                Settings.Save();
+            };
+            ticker.Tick += (s, e) => UpdateCode();
+            IsVisibleChanged += (s, e) => { if (IsVisible) ticker.Start(); else ticker.Stop(); };
+            Closing += (s, e) =>
+            {
+                if (saveSoon.IsEnabled)
+                {
+                    saveSoon.Stop();
+                    Settings.Save();
+                }
+            };
+            VpnController.Shared.Logged += line => { if (logBox != null) AppendLog(line); };
+            Build();
+        }
+
+        public void ApplyOpacity() => Opacity = Settings.Opacity;
+
+        public void Build()
+        {
+            var offset = scroller?.VerticalOffset ?? 0;
+            root.Children.Clear();
+            root.Children.Add(backdrop);
+            backdrop.Set(0.6, false, false);
+            var p = Theme.P;
+            var stack = new StackPanel { Margin = new Thickness(20), MaxWidth = 640 };
+            TextElement.SetFontFamily(stack, Theme.Font);
+            TextElement.SetForeground(stack, Theme.Brush(p.Ink));
+
+            setupHolder = new StackPanel();
+            stack.Children.Add(setupHolder);
+            RefreshSetup();
+
+            stack.Children.Add(Section("Server", ServerSection()));
+            stack.Children.Add(Section(L("Akun", "Account"), AccountSection()));
+            stack.Children.Add(Section(L("Impor dari CLI vpn-m1", "Import from the vpn-m1 CLI"), ImportSection()));
+            stack.Children.Add(Section(L("Perilaku", "Behavior"), BehaviorSection()));
+            stack.Children.Add(Section(L("Tampilan", "Appearance"), AppearanceSection()));
+            logSection = Section("Log", LogSection());
+            stack.Children.Add(logSection);
+            stack.Children.Add(Section(L("Tutup app", "Close the app"), QuitSection()));
+
+            scroller = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            root.Children.Add(scroller);
+            ApplyOpacity();
+            Dispatcher.BeginInvoke(new Action(() => scroller.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
+        }
+
+        public void RevealLog()
+        {
+            Dispatcher.BeginInvoke(new Action(() => logSection?.BringIntoView(new Rect(0, 0, 10, logSection.ActualHeight))), DispatcherPriority.Loaded);
+        }
+
+        public void RefreshSetup()
+        {
+            if (setupHolder == null) return;
+            setupHolder.Children.Clear();
+            var missing = Settings.Missing();
+            if (missing.Count == 0) return;
+            var p = Theme.P;
+            var body = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal };
+            head.Children.Add(new Image { Source = Theme.Snail, Width = 40, Height = 40 });
+            var t = Theme.Text(L("Belum siap tersambung", "Not ready to connect"), 18, p.Ink, FontWeights.SemiBold);
+            t.VerticalAlignment = VerticalAlignment.Center;
+            t.Margin = new Thickness(10, 0, 0, 0);
+            head.Children.Add(t);
+            body.Children.Add(head);
+            body.Children.Add(Spaced(Theme.Text(L("Masih kurang: ", "Still missing: ") + string.Join(", ", missing.ToArray()) + ".", 13, p.Ink), 10));
+            body.Children.Add(Spaced(Theme.Text(L("Minta berkas profil .ovpn, nama pengguna, kata sandi, dan seed TOTP ke admin VPN, lalu isi di bawah. Kata sandi dan seed disimpan terenkripsi untuk akun Windows ini.",
+                                                  "Ask the VPN admin for the .ovpn profile, username, password, and TOTP seed, then fill them in below. Password and seed are stored encrypted for this Windows account."), 13, p.InkMuted), 6));
+            if (Settings.OpenVpnPath == null)
+            {
+                body.Children.Add(Spaced(Theme.Text(L("OpenVPN belum terpasang. Installer VPN Connect biasanya memasangnya; jalankan ulang installer, atau unduh OpenVPN Community langsung.",
+                                                      "OpenVPN is not installed. The VPN Connect installer normally installs it; run the installer again, or download OpenVPN Community directly."), 13, p.Danger), 6));
+                var download = PillButton.OfText(L("Unduh OpenVPN", "Download OpenVPN"), true);
+                download.HorizontalAlignment = HorizontalAlignment.Left;
+                download.Margin = new Thickness(0, 10, 0, 0);
+                download.Clicked += () => Open("https://openvpn.net/community-downloads/");
+                body.Children.Add(download);
+            }
+            setupHolder.Children.Add(new Border { Margin = new Thickness(0, 0, 0, 14), Child = Theme.Glass(22, body, new Thickness(18)) });
+        }
+
+        static FrameworkElement Spaced(FrameworkElement e, double top)
+        {
+            e.Margin = new Thickness(0, top, 0, 0);
+            return e;
+        }
+
+        FrameworkElement Section(string title, UIElement content)
+        {
+            var p = Theme.P;
+            var holder = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+            var header = Theme.Text(title, 13, p.InkMuted, FontWeights.SemiBold);
+            header.Margin = new Thickness(6, 0, 0, 6);
+            holder.Children.Add(header);
+            holder.Children.Add(Theme.Glass(18, content, new Thickness(16, 8, 16, 8)));
+            return holder;
+        }
+
+        static UIElement Field(string label, UIElement control, string help = null)
+        {
+            var p = Theme.P;
+            var row = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
+            var name = Theme.Text(label, 12.5, p.InkMuted);
+            name.Margin = new Thickness(0, 0, 0, 4);
+            row.Children.Add(name);
+            row.Children.Add(control);
+            if (help != null)
+            {
+                var h = Theme.Text(help, 12, p.InkMuted);
+                h.Margin = new Thickness(0, 4, 0, 0);
+                row.Children.Add(h);
+            }
+            return row;
+        }
+
+        static UIElement SwitchRow(string label, bool value, Action<bool> set, string help = null)
+        {
+            var p = Theme.P;
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
+            var sw = new MiniSwitch(value, label) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            sw.Toggled += set;
+            DockPanel.SetDock(sw, Dock.Right);
+            row.Children.Add(sw);
+            var text = new StackPanel();
+            text.Children.Add(Theme.Text(label, 13, p.Ink));
+            if (help != null) text.Children.Add(Theme.Text(help, 12, p.InkMuted));
+            row.Children.Add(text);
+            return row;
+        }
+
+        TextBox Input(string value, Action<string> set)
+        {
+            var p = Theme.P;
+            var box = new TextBox
+            {
+                Text = value,
+                Padding = new Thickness(8, 6, 8, 6),
+                Background = Theme.Brush(p.Field),
+                Foreground = Theme.Brush(p.Ink),
+                CaretBrush = Theme.Brush(p.Ink),
+                BorderBrush = Theme.Brush(p.Hairline),
+                FontSize = 13,
+            };
+            box.TextChanged += (s, e) =>
+            {
+                set(box.Text);
+                SaveSoon();
+            };
+            return box;
+        }
+
+        PasswordBox Secret(string value, Action<string> set)
+        {
+            var p = Theme.P;
+            var box = new PasswordBox
+            {
+                Password = value,
+                Padding = new Thickness(8, 6, 8, 6),
+                Background = Theme.Brush(p.Field),
+                Foreground = Theme.Brush(p.Ink),
+                CaretBrush = Theme.Brush(p.Ink),
+                BorderBrush = Theme.Brush(p.Hairline),
+                FontSize = 13,
+            };
+            box.PasswordChanged += (s, e) =>
+            {
+                set(box.Password);
+                SaveSoon();
+            };
+            return box;
+        }
+
+        void SaveSoon()
+        {
+            saveSoon.Stop();
+            saveSoon.Start();
+        }
+
+        UIElement ServerSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            var host = Input(Settings.Host, v => Settings.Host = v.Trim());
+            s.Children.Add(Field(L("Alamat server", "Server address"), host, L("Contoh: vpn.contoh.id", "Example: vpn.example.com")));
+            s.Children.Add(Field("Port", Input(Settings.Port, v => Settings.Port = v.Trim())));
+            s.Children.Add(Field(L("Protokol", "Protocol"), new Segmented(new[]
+            {
+                new KeyValuePair<string, string>("tcp-client", "TCP"),
+                new KeyValuePair<string, string>("udp", "UDP"),
+            }, Settings.Proto, v =>
+            {
+                Settings.Proto = v;
+                Settings.Save();
+                Build();
+            })));
+
+            var profile = new DockPanel();
+            var choose = PillButton.OfText(L("Pilih…", "Choose…"));
+            choose.Margin = new Thickness(10, 0, 0, 0);
+            DockPanel.SetDock(choose, Dock.Right);
+            profile.Children.Add(choose);
+            var path = Theme.Text(Settings.ProfilePath.Length == 0 ? L("Belum dipilih", "Not selected") : Settings.ProfilePath, 13, Settings.ProfilePath.Length == 0 ? p.InkMuted : p.Ink);
+            path.VerticalAlignment = VerticalAlignment.Center;
+            path.TextTrimming = TextTrimming.CharacterEllipsis;
+            path.TextWrapping = TextWrapping.NoWrap;
+            path.ToolTip = Settings.ProfilePath;
+            profile.Children.Add(path);
+            choose.Clicked += () =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L("Profil OpenVPN", "OpenVPN profile") + " (*.ovpn;*.conf)|*.ovpn;*.conf|" + L("Semua berkas", "All files") + " (*.*)|*.*" };
+                if (dialog.ShowDialog(this) != true) return;
+                Settings.ProfilePath = dialog.FileName;
+                Settings.Save();
+                Build();
+            };
+            s.Children.Add(Field(L("Profil .ovpn", ".ovpn profile"), profile));
+
+            var exe = Settings.OpenVpnPath;
+            var status = Theme.Text(exe ?? L("Belum terpasang. Jalankan ulang installer VPN Connect.", "Not installed. Run the VPN Connect installer again."), 13, exe == null ? p.Danger : p.InkMuted);
+            s.Children.Add(Field("OpenVPN", status));
+            return s;
+        }
+
+        UIElement AccountSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            s.Children.Add(Field(L("Nama pengguna", "Username"), Input(Settings.Username, v => Settings.Username = v.Trim())));
+            s.Children.Add(Field(L("Kata sandi", "Password"), Secret(Settings.Password, v => Settings.Password = v)));
+            s.Children.Add(Field("Seed TOTP", Secret(Settings.TotpSeed, v =>
+            {
+                Settings.TotpSeed = v.Trim();
+                UpdateCode();
+            }), L("Kode base32 dari aplikasi autentikator.", "Base32 code from your authenticator app.")));
+            codeText = Theme.Text("", 13, p.Ink);
+            Typography.SetNumeralAlignment(codeText, FontNumeralAlignment.Tabular);
+            s.Children.Add(Field(L("Kode saat ini", "Current code"), codeText));
+            UpdateCode();
+            return s;
+        }
+
+        void UpdateCode()
+        {
+            if (codeText == null) return;
+            var p = Theme.P;
+            var now = Totp.Now();
+            var code = Totp.Code(Settings.TotpSeed, now);
+            if (code != null)
+            {
+                codeText.Text = L(code + ", berganti dalam " + Totp.SecondsRemaining(now) + " detik", code + ", changes in " + Totp.SecondsRemaining(now) + " seconds");
+                codeText.Foreground = Theme.Brush(p.Ink);
+            }
+            else
+            {
+                codeText.Text = Settings.TotpSeed.Length == 0 ? L("Isi seed TOTP untuk melihat kode", "Enter the TOTP seed to see the code") : L("Seed bukan base32 yang valid", "Seed is not valid base32");
+                codeText.Foreground = Theme.Brush(Settings.TotpSeed.Length == 0 ? p.InkMuted : p.Danger);
+            }
+        }
+
+        UIElement ImportSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            s.Children.Add(Spaced(Theme.Text(L("Kalau kamu punya skrip auto-connect-vpn.sh dari CLI vpn-m1, server, akun, dan seed TOTP bisa disalin langsung dari situ.",
+                                               "If you have the auto-connect-vpn.sh script from the vpn-m1 CLI, its server, account, and TOTP seed can be copied straight from it."), 13, p.InkMuted), 8));
+            var button = PillButton.OfText(L("Pilih skrip dan impor", "Choose script and import"));
+            button.HorizontalAlignment = HorizontalAlignment.Left;
+            button.Margin = new Thickness(0, 10, 0, 8);
+            importFeedback = Theme.Text("", 13, p.Ink);
+            importFeedback.Margin = new Thickness(0, 0, 0, 8);
+            button.Clicked += () =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L("Skrip shell", "Shell script") + " (*.sh)|*.sh|" + L("Semua berkas", "All files") + " (*.*)|*.*" };
+                if (dialog.ShowDialog(this) != true) return;
+                bool ok;
+                string message;
+                try { message = Settings.ImportCli(File.ReadAllText(dialog.FileName), out ok); }
+                catch (Exception e)
+                {
+                    ok = false;
+                    message = e.Message;
+                }
+                Build();
+                importFeedback.Text = message;
+                importFeedback.Foreground = Theme.Brush(ok ? Theme.P.Ink : Theme.P.Danger);
+            };
+            s.Children.Add(button);
+            s.Children.Add(importFeedback);
+            return s;
+        }
+
+        UIElement BehaviorSection()
+        {
+            var s = new StackPanel();
+            bool atLogin;
+            try { atLogin = Settings.LaunchAtLogin; } catch (Exception) { atLogin = false; }
+            s.Children.Add(SwitchRow(L("Buka saat Windows menyala", "Open when Windows starts"), atLogin, v =>
+            {
+                try { Settings.LaunchAtLogin = v; } catch (Exception) { }
+            }));
+            s.Children.Add(SwitchRow(L("Sambungkan otomatis saat app dibuka", "Connect automatically when the app opens"), Settings.AutoConnect, v =>
+            {
+                Settings.AutoConnect = v;
+                Settings.Save();
+            }));
+            s.Children.Add(SwitchRow(L("Sambung ulang otomatis kalau koneksi putus", "Reconnect automatically when the connection drops"), Settings.AutoReconnect, v =>
+            {
+                Settings.AutoReconnect = v;
+                Settings.Save();
+            }, L("Juga menyambung ulang setelah ganti WiFi atau bangun dari tidur.", "Also reconnects after switching Wi-Fi or waking from sleep.")));
+            return s;
+        }
+
+        UIElement AppearanceSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            s.Children.Add(Field(L("Tema", "Theme"), new Segmented(new[]
+            {
+                new KeyValuePair<string, string>("system", "Auto"),
+                new KeyValuePair<string, string>("light", L("Terang", "Light")),
+                new KeyValuePair<string, string>("dark", L("Gelap", "Dark")),
+            }, Settings.Theme, v =>
+            {
+                Settings.Theme = v;
+                Settings.Save();
+            })));
+            s.Children.Add(Field(L("Bahasa", "Language"), new Segmented(new[]
+            {
+                new KeyValuePair<string, string>("id", "Indonesia"),
+                new KeyValuePair<string, string>("en", "English"),
+            }, Settings.Language, v =>
+            {
+                Settings.Language = v;
+                Settings.Save();
+            })));
+            var value = Theme.Text("", 12, p.InkMuted);
+            var slider = new Slider { Minimum = 0, Maximum = 0.7, Value = 1 - Settings.Opacity, SmallChange = 0.05, LargeChange = 0.1, IsMoveToPointEnabled = true };
+            System.Windows.Automation.AutomationProperties.SetName(slider, L("Transparansi aplikasi", "App transparency"));
+            Action describe = () => value.Text = L("Sekarang " + (int)Math.Round(slider.Value * 100) + "%. Seluruh jendela ini dan panel tray ikut tembus pandang, termasuk teks dan tombolnya.",
+                                                   "Now " + (int)Math.Round(slider.Value * 100) + "%. This whole window and the tray panel turn see-through, text and buttons included.");
+            describe();
+            slider.ValueChanged += (sender, e) =>
+            {
+                Settings.Opacity = 1 - slider.Value;
+                describe();
+                ApplyOpacity();
+                SaveSoon();
+            };
+            var sliderRow = new StackPanel();
+            sliderRow.Children.Add(slider);
+            value.Margin = new Thickness(0, 4, 0, 0);
+            sliderRow.Children.Add(value);
+            s.Children.Add(Field(L("Transparansi aplikasi (0 sampai 70%)", "App transparency (0 to 70%)"), sliderRow));
+            return s;
+        }
+
+        UIElement LogSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            logBox = new TextBox
+            {
+                IsReadOnly = true,
+                FontFamily = Theme.Mono,
+                FontSize = 11,
+                Height = 220,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Background = Theme.Brush(p.Field),
+                Foreground = Theme.Brush(p.Ink),
+                BorderBrush = Theme.Brush(p.Hairline),
+                Margin = new Thickness(0, 8, 0, 8),
+            };
+            var logs = VpnController.Shared.Logs;
+            logBox.Text = logs.Count == 0
+                ? L("Belum ada log. Baris dari OpenVPN muncul di sini setelah kamu menyambungkan VPN.", "No log yet. OpenVPN lines appear here after you connect the VPN.")
+                : string.Join("\n", logs.Select(Describe).ToArray());
+            logBox.ScrollToEnd();
+            s.Children.Add(logBox);
+            var copy = PillButton.OfText(L("Salin log", "Copy log"));
+            copy.HorizontalAlignment = HorizontalAlignment.Left;
+            copy.Margin = new Thickness(0, 0, 0, 8);
+            copy.Clicked += () =>
+            {
+                try { Clipboard.SetText(string.Join("\r\n", VpnController.Shared.Logs.Select(Describe).ToArray())); } catch (Exception) { }
+            };
+            s.Children.Add(copy);
+            return s;
+        }
+
+        static string Describe(LogLine l) => l.Time.ToString("HH:mm:ss") + "  " + l.Text;
+
+        void AppendLog(LogLine line)
+        {
+            if (VpnController.Shared.Logs.Count == 1) logBox.Clear();
+            var atEnd = logBox.VerticalOffset + logBox.ViewportHeight >= logBox.ExtentHeight - 4;
+            logBox.AppendText((logBox.Text.Length > 0 ? "\n" : "") + Describe(line));
+            if (logBox.LineCount > 600) logBox.Text = string.Join("\n", VpnController.Shared.Logs.Select(Describe).ToArray());
+            if (atEnd) logBox.ScrollToEnd();
+        }
+
+        UIElement QuitSection()
+        {
+            var p = Theme.P;
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
+            var quit = PillButton.OfText(L("Keluar dari VPN Connect", "Quit VPN Connect"));
+            quit.VerticalAlignment = VerticalAlignment.Center;
+            quit.Margin = new Thickness(12, 0, 0, 0);
+            quit.Clicked += () => QuitRequested?.Invoke();
+            DockPanel.SetDock(quit, Dock.Right);
+            row.Children.Add(quit);
+            row.Children.Add(Theme.Text(L("VPN diputus dan ikon di tray hilang. Menutup jendela ini saja tidak memutus VPN.", "The VPN disconnects and the tray icon goes away. Closing this window alone keeps the VPN up."), 12.5, p.InkMuted));
+            return row;
+        }
+
+        static void Open(string url)
+        {
+            try { Process.Start(url); } catch (Exception) { }
+        }
+    }
+}

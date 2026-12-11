@@ -1,0 +1,11 @@
+VPN Connect for Windows
+
+The setup program installs OpenVPN Community Edition when it is not already present.
+OpenVPN is free software by OpenVPN Inc. and the OpenVPN community, licensed under the
+GNU General Public License version 2. Its installers are downloaded unmodified from
+https://swupdate.openvpn.org/community/releases/ and their source code is available at
+https://github.com/OpenVPN/openvpn and https://swupdate.openvpn.org/community/releases/.
+
+VPN Connect itself does not include or modify OpenVPN code; it starts the installed
+openvpn.exe through OpenVPN's interactive service and talks to it over its management
+interface.

@@ -1,0 +1,90 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Unit tests
+        run: dotnet test tests/VPNConnect.Tests -c Release
+
+      - name: Build app
+        run: dotnet build src/VPNConnect -c Release
+
+      - name: Render snapshots
+        run: |
+          $p = Start-Process src\VPNConnect\bin\Release\net45\VPNConnect.exe -ArgumentList '--snapshot', "$pwd\snapshots" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content snapshots\error.txt; exit 1 }
+          Get-ChildItem snapshots
+
+      - name: Fetch OpenVPN installers
+        run: ./scripts/fetch-openvpn.ps1
+
+      - name: Build setup
+        run: |
+          choco install innosetup --no-progress -y
+          $version = ([xml](Get-Content src\VPNConnect\VPNConnect.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" installer\VPNConnect.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem installer\Output
+
+      - name: Install with the setup (also installs OpenVPN)
+        run: |
+          $setup = Get-ChildItem installer\Output\*.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$pwd\setup.log" -Wait -PassThru
+          "setup exit $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Get-Content setup.log -Tail 60; exit 1 }
+          if (-not (Test-Path "$env:ProgramFiles\VPN Connect\VPNConnect.exe")) { Get-Content setup.log -Tail 60; exit 1 }
+          Get-Service OpenVPNServiceInteractive
+          Get-ItemProperty HKLM:\SOFTWARE\OpenVPN | Select-Object exe_path
+
+      - name: Probe through the OpenVPN interactive service
+        run: |
+          $p = Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--probe', "$pwd\tests\probe\probe.ovpn", '--report', "$pwd\probe-service.txt" -Wait -PassThru
+          Get-Content probe-service.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Probe with openvpn.exe started directly
+        run: |
+          $p = Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--probe', "$pwd\tests\probe\probe.ovpn", '--report', "$pwd\probe-direct.txt", '--direct' -Wait -PassThru
+          Get-Content probe-direct.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Uninstall
+        run: |
+          $p = Start-Process "$env:ProgramFiles\VPN Connect\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          "uninstall exit $($p.ExitCode)"
+          if (Test-Path "$env:ProgramFiles\VPN Connect\VPNConnect.exe") { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vpn-connect-windows
+          path: |
+            installer/Output/*.exe
+            snapshots/
+            probe-*.txt
+            setup.log
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Get-ChildItem installer\Output\*.exe | Select-Object -First 1
+          gh release create $env:GITHUB_REF_NAME $setup.FullName --title "VPN Connect $($env:GITHUB_REF_NAME.TrimStart('v')) untuk Windows" --notes-file installer\release-notes.md

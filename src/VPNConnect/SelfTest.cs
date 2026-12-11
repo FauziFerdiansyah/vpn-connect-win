@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using VPNConnect.Core;
+using VPNConnect.Ui;
+
+namespace VPNConnect
+{
+    /// <summary>
+    /// Checks that run in CI on a real Windows machine. --snapshot renders the panel and the settings window to PNG
+    /// files; --probe drives a real OpenVPN through the interactive service against an unreachable server and reports
+    /// how far the session got.
+    /// </summary>
+    static class SelfTest
+    {
+        sealed class FakeView : IVpnView
+        {
+            public Phase Phase { get; set; }
+            public string FailMessage { get; set; }
+            public IList<RateSample> Samples { get; set; } = new List<RateSample>();
+            public ulong TotalDown { get; set; }
+            public ulong TotalUp { get; set; }
+            public DateTime? ConnectedAt { get; set; }
+            public string LocalIp { get; set; }
+            public string LastEvent { get; set; }
+        }
+
+        public static int Snapshot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var settings = AppSettings.Current;
+            settings.Persist = false;
+            settings.Host = "vpn.contoh.id";
+            settings.Port = "443";
+            settings.Username = "fauzi";
+            settings.Password = "secret";
+            settings.TotpSeed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+            var now = DateTime.UtcNow;
+            var samples = Enumerable.Range(0, 58).Select(i =>
+            {
+                var wave = Math.Sin(i / 4.3) * 0.5 + Math.Sin(i / 1.9) * 0.5;
+                var down = Math.Max(200000 + wave * 400000 + (i == 30 ? 5000000 : 0), 20000);
+                return new RateSample(now.AddSeconds(i - 58), down, down / 6, 1);
+            }).ToList();
+            var connected = new FakeView { Phase = Phase.Connected, Samples = samples, TotalDown = 734003200, TotalUp = 52428800, ConnectedAt = now.AddSeconds(-3725), LocalIp = "172.27.239.207" };
+            var off = new FakeView { Phase = Phase.Disconnected };
+            var failed = new FakeView { Phase = Phase.Failed, FailMessage = "Layanan OpenVPN (OpenVPNServiceInteractive) tidak berjalan. Jalankan ulang installer VPN Connect." };
+            var code = 0;
+            app.Startup += (s, e) =>
+            {
+                try
+                {
+                    foreach (var dark in new[] { false, true })
+                    {
+                        Theme.ForceDark = dark;
+                        var suffix = dark ? "dark" : "light";
+                        foreach (var lang in new[] { "id", "en" })
+                        {
+                            S.English = lang == "en";
+                            if (lang == "en" && !dark) continue;
+                            var tag = suffix + (lang == "en" ? "-en" : "");
+                            var on = new PanelView(connected);
+                            on.Chart.FixedNow = now;
+                            on.Refresh(false);
+                            Save(on, Path.Combine(dir, "panel-connected-" + tag + ".png"), 360);
+                            Save(new PanelView(off), Path.Combine(dir, "panel-disconnected-" + tag + ".png"), 360);
+                        }
+                        S.English = false;
+                        Save(new PanelView(failed), Path.Combine(dir, "panel-failed-" + suffix + ".png"), 360);
+                        var window = new SettingsWindow();
+                        var content = (UIElement)window.Content;
+                        window.Content = null;
+                        Save((FrameworkElement)content, Path.Combine(dir, "settings-" + suffix + ".png"), 600);
+                        window.Close();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    File.WriteAllText(Path.Combine(dir, "error.txt"), ex.ToString());
+                    code = 1;
+                }
+                app.Shutdown(code);
+            };
+            app.Run();
+            return code;
+        }
+
+        static void Save(FrameworkElement element, string path, double width)
+        {
+            element.Measure(new Size(width, double.PositiveInfinity));
+            var height = Math.Ceiling(element.DesiredSize.Height);
+            element.Arrange(new Rect(0, 0, width, height));
+            element.UpdateLayout();
+            const double scale = 2;
+            var bitmap = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            bitmap.Render(element);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (var file = File.Create(path)) encoder.Save(file);
+        }
+
+        public static int Probe(string profile, string reportPath, bool direct)
+        {
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var report = new List<string>();
+            var reached = new HashSet<string>();
+            Action<string> write = line =>
+            {
+                report.Add(DateTime.Now.ToString("HH:mm:ss.fff") + " " + line);
+                File.WriteAllLines(reportPath, report.ToArray());
+            };
+            var code = 1;
+            app.Startup += (s, e) =>
+            {
+                var settings = AppSettings.Current;
+                settings.Persist = false;
+                settings.Host = "127.0.0.1";
+                settings.Port = "1";
+                settings.Proto = "tcp-client";
+                settings.ProfilePath = Path.GetFullPath(profile);
+                settings.Username = "probe";
+                settings.Password = "probe";
+                settings.TotpSeed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+                settings.AutoReconnect = true;
+                var vpn = VpnController.Shared;
+                vpn.ForceDirect = direct;
+                vpn.Start();
+                write("openvpn: " + (settings.OpenVpnPath ?? "not found") + ", elevated: " + OpenVpnLauncher.IsElevated + ", direct: " + direct);
+                vpn.Logged += line => write("log: " + line.Text);
+                var stopping = false;
+                Action finish = () =>
+                {
+                    var needed = new[] { "launched", "management", "password", "connecting", "exited" };
+                    var missing = needed.Where(n => !reached.Contains(n)).ToArray();
+                    write(missing.Length == 0 ? "PASS" : "FAIL, missing: " + string.Join(", ", missing));
+                    code = missing.Length == 0 ? 0 : 1;
+                    app.Shutdown(code);
+                };
+                vpn.Milestone += m =>
+                {
+                    write("milestone: " + m);
+                    reached.Add(m.StartsWith("state:") && (m.Contains("TCP_CONNECT") || m.Contains("CONNECTING") || m.Contains("WAIT") || m.Contains("RESOLVE")) ? "connecting" : m);
+                    if (m == "exited") finish();
+                    if (!stopping && reached.Contains("password") && reached.Contains("connecting"))
+                    {
+                        stopping = true;
+                        write("stopping");
+                        vpn.Disconnect();
+                    }
+                };
+                vpn.Changed += () => write("phase: " + vpn.Phase + (vpn.FailMessage != null ? " (" + vpn.FailMessage + ")" : ""));
+                vpn.Connect();
+                var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(90) };
+                timeout.Tick += (a, b) =>
+                {
+                    timeout.Stop();
+                    write("timeout");
+                    if (!stopping) vpn.Disconnect(finish); else finish();
+                };
+                timeout.Start();
+            };
+            app.Run();
+            return code;
+        }
+    }
+}

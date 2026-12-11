@@ -1,0 +1,23 @@
+# AGENTS.md - vpn-connect-win
+
+## Overview
+Windows tray app (C#, WPF built entirely in code, no XAML) for the OpenVPN SCRV1 + TOTP setup that the `vpn-m1` CLI in `../vpn-connect`, the Mac app in `../vpn-connect-mac`, and the Android app in `../vpn-connect-apps` drive. Targets .NET Framework 4.5 so it runs on Windows 8, 8.1, 10, and 11 without installing a runtime.
+
+- `src/VPNConnect/Core`: pure logic with no Windows dependencies (TOTP/SCRV1, management parsing, config builder, interactive-service reply parsing, rate series, chart math, CLI importer, network fingerprint, theme tokens). Unit tested on any OS.
+- `src/VPNConnect/VpnController.cs`: session + supervisor, ported from the Mac `VPNController` (network change, resume from sleep, connect timeout, backoff, TOTP-window retry after a rejected login).
+- `src/VPNConnect/OpenVpnLauncher.cs`: starts openvpn.exe through OpenVPN's interactive service (`\\.\pipe\openvpn\service`, startup data = workdir, options, stdin as NUL-terminated UTF-16). Only `--config` is passed on the command line because the service whitelists options; everything else goes in the generated config. Falls back to a direct launch only when the app is elevated.
+- Management interface on 127.0.0.1 with a random port and a one-time password file in `%LOCALAPPDATA%\VPNConnect`, deleted once OpenVPN has read it.
+- `Ui/`: tray panel (`PanelView` in `PopupWindow`), `SettingsWindow`, `Backdrop`, `PowerToggle`, `TrafficChart`. Same look as the Mac and Android apps.
+- `installer/VPNConnect.iss`: Inno Setup. Bundles the official OpenVPN MSIs (`scripts/openvpn-msi.txt`, SHA-256 pinned): 2.7.10 on Windows 10+, 2.6.23 on Windows 8/8.1.
+
+## Commands
+- Unit tests (any OS): `dotnet test tests/VPNConnect.Tests`
+- Build the exe (any OS, reference assemblies come from NuGet): `dotnet build src/VPNConnect -c Release`
+- Everything Windows-only runs in CI (`.github/workflows/build.yml`): snapshots (`VPNConnect.exe --snapshot <dir>` renders the panel and settings window to PNG), setup build, silent install, `--probe` through the interactive service and with `--direct`, uninstall. Artifacts: installer, snapshots, probe reports.
+- Release: bump `<Version>` in `src/VPNConnect/VPNConnect.csproj`, push a `v<version>` tag; CI attaches the setup to a GitHub release.
+- On this Mac, dotnet lives in `~/.dotnet` (`export PATH="$HOME/.dotnet:$PATH"`).
+
+## Rules
+- Never commit or print secrets from `../vpn-connect/auto-connect-vpn.sh`, profiles, or credentials. The password and TOTP seed are stored with DPAPI (CurrentUser) in `%APPDATA%\VPNConnect\*.bin`; `tests/probe/ca.pem` is a throwaway certificate with no key.
+- Stay within .NET Framework 4.5 APIs (no ValueTuple, records, `Task.CompletedTask`, `Array.Empty`, `DateTimeOffset.ToUnixTimeSeconds`).
+- UI copy is bilingual through `S.L("indonesia", "english")`; Indonesian is the default. No em dash characters in UI text.
