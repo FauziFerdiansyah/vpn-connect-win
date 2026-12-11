@@ -144,8 +144,7 @@ namespace VPNConnect.Ui
                 var isOn = option.Key == selected;
                 var item = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Background = Brushes.Transparent, Cursor = Cursors.Hand, Focusable = true };
                 var itemRow = new DockPanel();
-                var check = Theme.Text(isOn ? "\u2713" : "", 13.5, p.AccentStrong, FontWeights.SemiBold);
-                check.Width = 20;
+                var check = new Border { Width = 22, Child = isOn ? Glyphs.Check(p.AccentStrong, 14) : null, VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(check, Dock.Left);
                 itemRow.Children.Add(check);
                 itemRow.Children.Add(Theme.Text(option.Value, 13.5, p.Ink, isOn ? FontWeights.SemiBold : FontWeights.Normal));
@@ -292,6 +291,18 @@ namespace VPNConnect.Ui
                     break;
             }
             return g;
+        }
+
+        /// <summary>Check mark drawn as a path, so it renders the same in every font.</summary>
+        public static FrameworkElement Check(Color c, double size = 14)
+        {
+            var path = Stroked("M 2.5,8.5 L 6.5,12.5 L 15.5,3.5", c, 2.2);
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.HorizontalAlignment = HorizontalAlignment.Left;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            return path;
         }
 
         /// <summary>Vertical line with two wings at the tip, same glyph as the rate tiles in the other apps.</summary>

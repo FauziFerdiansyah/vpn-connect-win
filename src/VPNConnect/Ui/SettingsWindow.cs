@@ -348,6 +348,7 @@ namespace VPNConnect.Ui
         }
 
         TextBlock backupMessage;
+        Border backupIcon;
 
         UIElement BackupSection()
         {
@@ -362,10 +363,14 @@ namespace VPNConnect.Ui
             row.Children.Add(export);
             row.Children.Add(import);
             s.Children.Add(row);
+            var messageRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            backupIcon = new Border { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(backupIcon, Dock.Left);
+            messageRow.Children.Add(backupIcon);
             backupMessage = Theme.Text("", 12.5, p.Ink);
-            backupMessage.Margin = new Thickness(0, 0, 0, 8);
             backupMessage.Visibility = Visibility.Collapsed;
-            s.Children.Add(backupMessage);
+            messageRow.Children.Add(backupMessage);
+            s.Children.Add(messageRow);
             export.Clicked += ExportBackup;
             import.Clicked += ImportBackup;
             return s;
@@ -374,7 +379,8 @@ namespace VPNConnect.Ui
         void ShowBackupMessage(string text, bool ok)
         {
             if (backupMessage == null) return;
-            backupMessage.Text = (ok ? "\u2713 " : "") + text;
+            backupMessage.Text = text;
+            backupIcon.Child = ok ? Glyphs.Check(Theme.P.AccentStrong, 14) : null;
             backupMessage.Foreground = Theme.Brush(ok ? Theme.P.Ink : Theme.P.Danger);
             backupMessage.Visibility = Visibility.Visible;
         }
@@ -537,7 +543,7 @@ namespace VPNConnect.Ui
             var busy = updater.State == UpdateState.Checking || updater.State == UpdateState.Installing || (updater.State == UpdateState.Downloading && !updater.DownloadDone);
             if (busy || updater.DownloadDone)
             {
-                var icon = busy ? (FrameworkElement)new Spinner(14) : Theme.Text("\u2713", 14, p.AccentStrong, FontWeights.Bold);
+                var icon = busy ? (FrameworkElement)new Spinner(14) : Glyphs.Check(p.AccentStrong, 14);
                 icon.Margin = new Thickness(0, 0, 8, 0);
                 icon.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(icon, Dock.Left);
