@@ -19,7 +19,9 @@ namespace VPNConnect.Ui
         {
             this.accent = accent;
             var p = Theme.P;
-            CornerRadius = new CornerRadius(999);
+            // WPF does not clamp corner radii to half the height the way CSS does; an oversized radius turns a
+            // wide button into an ellipse. Follow the real height instead.
+            SizeChanged += (s, e) => CornerRadius = new CornerRadius(ActualHeight / 2);
             MinHeight = 34;
             Padding = new Thickness(14, 6, 14, 6);
             Focusable = true;
