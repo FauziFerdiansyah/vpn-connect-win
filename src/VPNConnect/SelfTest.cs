@@ -94,6 +94,8 @@ namespace VPNConnect
                         S.English = false;
                         Save(PassphraseDialog.ContentForSnapshot(true), Path.Combine(dir, "backup-export-" + suffix + ".png"), 384);
                         Save(PassphraseDialog.ContentForSnapshot(false), Path.Combine(dir, "backup-import-" + suffix + ".png"), 384);
+                        Save(PassphraseDialog.ContentForSnapshot(false, 1), Path.Combine(dir, "backup-working-" + suffix + ".png"), 384);
+                        Save(PassphraseDialog.ContentForSnapshot(false, 2), Path.Combine(dir, "backup-done-" + suffix + ".png"), 384);
                         Save(new PanelView(failed), Path.Combine(dir, "panel-failed-" + suffix + ".png"), 360);
                         foreach (var english in new[] { false, true })
                         {

@@ -71,13 +71,20 @@ namespace VPNConnect.Ui
             IsEnabledChanged += (s, e) => Opacity = IsEnabled ? 1 : 0.45;
         }
 
-        public static PillButton OfText(string text, bool accent = false)
+        public static PillButton OfText(string text, bool accent = false, string icon = null)
         {
-            var label = Theme.Text(text, 13, accent ? Theme.P.OnAccent : Theme.P.Ink, FontWeights.SemiBold);
+            var color = accent ? Theme.P.OnAccent : Theme.P.Ink;
+            var label = Theme.Text(text, 13, color, FontWeights.SemiBold);
             label.TextWrapping = TextWrapping.NoWrap;
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.VerticalAlignment = VerticalAlignment.Center;
-            return new PillButton(label, accent, text);
+            if (icon == null) return new PillButton(label, accent, text);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            var glyph = Glyphs.Icon(icon, color, 14);
+            glyph.Margin = new Thickness(0, 0, 7, 0);
+            row.Children.Add(glyph);
+            row.Children.Add(label);
+            return new PillButton(row, accent, text);
         }
     }
 
@@ -291,6 +298,36 @@ namespace VPNConnect.Ui
                     break;
             }
             return g;
+        }
+
+        /// <summary>Line icons for section titles and buttons, drawn on a 16 x 16 grid.</summary>
+        static readonly Dictionary<string, string> Icons = new Dictionary<string, string>
+        {
+            { "globe", "M 8,8 m -6.5,0 a 6.5,6.5 0 1 0 13,0 a 6.5,6.5 0 1 0 -13,0 M 1.5,8 L 14.5,8 M 8,1.5 C 4.5,5 4.5,11 8,14.5 M 8,1.5 C 11.5,5 11.5,11 8,14.5" },
+            { "server", "M 2,2.5 L 14,2.5 L 14,7 L 2,7 Z M 2,9 L 14,9 L 14,13.5 L 2,13.5 Z M 4.5,4.75 L 5,4.75 M 4.5,11.25 L 5,11.25" },
+            { "person", "M 8,5.5 m -3,0 a 3,3 0 1 0 6,0 a 3,3 0 1 0 -6,0 M 2.5,14.5 C 3,11 5.5,9.8 8,9.8 C 10.5,9.8 13,11 13.5,14.5" },
+            { "gear", "M 8,8 m -2.3,0 a 2.3,2.3 0 1 0 4.6,0 a 2.3,2.3 0 1 0 -4.6,0 M 8,1.5 L 8,3.3 M 8,12.7 L 8,14.5 M 1.5,8 L 3.3,8 M 12.7,8 L 14.5,8 M 3.4,3.4 L 4.7,4.7 M 11.3,11.3 L 12.6,12.6 M 3.4,12.6 L 4.7,11.3 M 11.3,4.7 L 12.6,3.4" },
+            { "drive", "M 1.5,9 L 3.5,3 L 12.5,3 L 14.5,9 L 14.5,13 L 1.5,13 Z M 1.5,9 L 14.5,9 M 11.5,11 L 12,11" },
+            { "palette", "M 8,1.5 C 4,1.5 1.5,4.5 1.5,8 C 1.5,11.5 4.2,14.5 7.5,14.5 C 9,14.5 9,13 8.3,12.2 C 7.6,11.3 8.2,10 9.5,10 L 11.5,10 C 13.3,10 14.5,8.7 14.5,7 C 14.5,4 11.5,1.5 8,1.5 Z M 5,6.5 L 5.2,6.5 M 7.5,4.5 L 7.7,4.5 M 10.5,5.5 L 10.7,5.5" },
+            { "update", "M 8,8 m -6.5,0 a 6.5,6.5 0 1 0 13,0 a 6.5,6.5 0 1 0 -13,0 M 8,4.5 L 8,11 M 5.3,8.5 L 8,11.2 L 10.7,8.5" },
+            { "doc", "M 3.5,1.5 L 10,1.5 L 12.5,4 L 12.5,14.5 L 3.5,14.5 Z M 6,7 L 10,7 M 6,9.5 L 10,9.5 M 6,12 L 8.5,12" },
+            { "power", "M 5,3.6 A 5.6,5.6 0 1 0 11,3.6 M 8,1.5 L 8,8" },
+            { "folder", "M 1.5,4 L 6,4 L 7.5,5.5 L 14.5,5.5 L 14.5,13 L 1.5,13 Z" },
+            { "upload", "M 8,10 L 8,2 M 5,5 L 8,2 L 11,5 M 2.5,10 L 2.5,14 L 13.5,14 L 13.5,10" },
+            { "download", "M 8,2 L 8,10 M 5,7 L 8,10 L 11,7 M 2.5,10 L 2.5,14 L 13.5,14 L 13.5,10" },
+            { "copy", "M 5.5,5.5 L 13.5,5.5 L 13.5,14 L 5.5,14 Z M 2.5,10.5 L 2.5,2 L 10.5,2" },
+            { "trash", "M 2.5,4 L 13.5,4 M 6,4 L 6,2.5 L 10,2.5 L 10,4 M 4,4 L 4.8,14 L 11.2,14 L 12,4" },
+            { "refresh", "M 13.5,8 A 5.5,5.5 0 1 1 11.8,4 M 12.2,1.5 L 12.2,4.3 L 9.4,4.3" },
+        };
+
+        public static FrameworkElement Icon(string name, Color c, double size = 14)
+        {
+            var path = Stroked(Icons[name], c, 1.6);
+            path.Width = size;
+            path.Height = size;
+            path.Stretch = Stretch.Uniform;
+            path.VerticalAlignment = VerticalAlignment.Center;
+            return path;
         }
 
         /// <summary>Check mark drawn as a path, so it renders the same in every font.</summary>

@@ -102,10 +102,24 @@ namespace VPNConnect.Ui
                 sweep.Width = width * 0.35;
                 sweepMove.BeginAnimation(TranslateTransform.XProperty, Theme.ReduceMotion ? null
                     : new DoubleAnimation(-width * 0.35, width, TimeSpan.FromSeconds(1.2)) { RepeatBehavior = RepeatBehavior.Forever });
-                Move(snailMove, width - snailSize, animate ? TimeSpan.FromMilliseconds(300) : TimeSpan.Zero, ease);
+                if (Theme.ReduceMotion || !IsLoaded) Move(snailMove, width - snailSize, TimeSpan.Zero, ease);
+                else
+                {
+                    // Laps: the snail races to the finish, fading in at the start and out at the end of each run.
+                    snailMove.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, width - snailSize, TimeSpan.FromSeconds(1.5))
+                    { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }, RepeatBehavior = RepeatBehavior.Forever });
+                    var fade = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(1.5), RepeatBehavior = RepeatBehavior.Forever };
+                    fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(0)));
+                    fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.12)));
+                    fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromPercent(0.88)));
+                    fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+                    snail.BeginAnimation(OpacityProperty, fade);
+                }
                 return;
             }
             sweepMove.BeginAnimation(TranslateTransform.XProperty, null);
+            snail.BeginAnimation(OpacityProperty, null);
+            snail.Opacity = 1;
             sweep.Visibility = Visibility.Collapsed;
             fill.Visibility = Visibility.Visible;
             var fraction = Math.Min(Math.Max(progress.Value, 0), 1);

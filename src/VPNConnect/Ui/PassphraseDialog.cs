@@ -26,6 +26,8 @@ namespace VPNConnect.Ui
         readonly Spinner spinner = new Spinner(14) { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 8, 0) };
         readonly bool export;
         bool working;
+        Border glassCard, progressCard;
+        StackPanel buttonsRow, progressBody;
         public Func<string, string> Work;
 
         string Text => hidden.Visibility == Visibility.Visible ? hidden.Password : shown.Text;
@@ -141,6 +143,12 @@ namespace VPNConnect.Ui
             var glass = Theme.Glass(16, card, new Thickness(14));
             glass.Margin = new Thickness(0, 14, 0, 0);
             stack.Children.Add(glass);
+            glassCard = glass;
+            progressBody = new StackPanel();
+            progressCard = Theme.Glass(16, progressBody, new Thickness(16));
+            progressCard.Margin = new Thickness(0, 14, 0, 0);
+            progressCard.Visibility = Visibility.Collapsed;
+            stack.Children.Add(progressCard);
 
             error = Theme.Text("", 12.5, p.Danger);
             error.Margin = new Thickness(0, 10, 0, 0);
@@ -163,6 +171,7 @@ namespace VPNConnect.Ui
             ok.Clicked += Run;
             buttons.Children.Add(ok);
             stack.Children.Add(buttons);
+            buttonsRow = buttons;
 
             frame.Children.Add(stack);
             Content = frame;
@@ -195,27 +204,74 @@ namespace VPNConnect.Ui
             var secret = Text;
             working = true;
             Validate();
-            spinner.Visibility = Visibility.Visible;
-            okLabel.Text = export ? L("Mengenkripsi…", "Encrypting…") : L("Membuka…", "Opening…");
             error.Visibility = Visibility.Collapsed;
+            ShowProgress(false);
+            // Keep the animation on screen long enough to read, even when the work is quick.
+            var minimum = System.Threading.Tasks.Task.Delay(900);
             var problem = await System.Threading.Tasks.Task.Run(() => Work(secret));
+            await minimum;
             working = false;
-            spinner.Visibility = Visibility.Collapsed;
-            okLabel.Text = export ? L("Ekspor", "Export") : L("Impor", "Import");
             if (problem == null)
             {
+                ShowProgress(true);
+                await System.Threading.Tasks.Task.Delay(1000);
                 DialogResult = true;
                 return;
             }
+            progressCard.Visibility = Visibility.Collapsed;
+            glassCard.Visibility = Visibility.Visible;
+            buttonsRow.Visibility = Visibility.Visible;
             error.Text = problem;
             error.Visibility = Visibility.Visible;
             Validate();
         }
 
+        /// <summary>The turbo snail racing a shimmering bar while working, then a check mark that pops in.</summary>
+        void ShowProgress(bool done)
+        {
+            var p = Theme.P;
+            glassCard.Visibility = Visibility.Collapsed;
+            buttonsRow.Visibility = Visibility.Collapsed;
+            progressCard.Visibility = Visibility.Visible;
+            progressBody.Children.Clear();
+            if (!done)
+            {
+                var track = new SnailTrack(34) { Margin = new Thickness(0, 6, 0, 10) };
+                track.Set(null);
+                progressBody.Children.Add(track);
+                var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+                row.Children.Add(new Spinner(14) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(Theme.Text(export ? L("Mengenkripsi cadangan", "Encrypting the backup") : L("Membuka dan memeriksa cadangan", "Opening and checking the backup"), 13, p.InkMuted, FontWeights.Medium));
+                progressBody.Children.Add(row);
+                return;
+            }
+            var badge = new Grid { Width = 54, Height = 54, HorizontalAlignment = HorizontalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5), Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 16, ShadowDepth = 0, Opacity = 0.45 } };
+            var pop = new ScaleTransform(0.4, 0.4);
+            badge.RenderTransform = pop;
+            badge.Children.Add(new Ellipse { Fill = Theme.AccentGradient() });
+            var tick = Glyphs.Check(Colors.White, 24);
+            tick.HorizontalAlignment = HorizontalAlignment.Center;
+            badge.Children.Add(tick);
+            progressBody.Children.Add(badge);
+            var label = Theme.Text(export ? L("Cadangan terkunci", "Backup locked") : L("Cadangan dipasang", "Backup restored"), 13.5, p.Ink, FontWeights.SemiBold);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.Margin = new Thickness(0, 10, 0, 0);
+            progressBody.Children.Add(label);
+            var spring = new System.Windows.Media.Animation.DoubleAnimation(0.4, 1, TimeSpan.FromMilliseconds(500))
+            { EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.5, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } };
+            if (Theme.ReduceMotion) { pop.ScaleX = pop.ScaleY = 1; }
+            else
+            {
+                pop.BeginAnimation(ScaleTransform.ScaleXProperty, spring);
+                pop.BeginAnimation(ScaleTransform.ScaleYProperty, spring);
+            }
+        }
+
         /// <summary>For the snapshot harness: the dialog's content without opening a window.</summary>
-        internal static FrameworkElement ContentForSnapshot(bool export)
+        internal static FrameworkElement ContentForSnapshot(bool export, int stage = 0)
         {
             var dialog = new PassphraseDialog(null, export);
+            if (stage > 0) dialog.ShowProgress(stage == 2);
             var content = (FrameworkElement)dialog.Content;
             dialog.Content = null;
             return content;

@@ -79,16 +79,16 @@ namespace VPNConnect.Ui
             stack.Children.Add(setupHolder);
             RefreshSetup();
 
-            stack.Children.Add(Section(L("Bahasa", "Language"), LanguageSection()));
-            stack.Children.Add(Section("Server", ServerSection()));
-            stack.Children.Add(Section(L("Akun", "Account"), AccountSection()));
-            stack.Children.Add(Section(L("Perilaku", "Behavior"), BehaviorSection()));
-            stack.Children.Add(Section(L("Cadangan", "Backup"), BackupSection()));
-            stack.Children.Add(Section(L("Tampilan", "Appearance"), AppearanceSection()));
-            stack.Children.Add(Section(L("Pembaruan", "Updates"), UpdateSection()));
-            logSection = Section("Log", LogSection());
+            stack.Children.Add(Section(L("Bahasa", "Language"), LanguageSection(), "globe"));
+            stack.Children.Add(Section("Server", ServerSection(), "server"));
+            stack.Children.Add(Section(L("Akun", "Account"), AccountSection(), "person"));
+            stack.Children.Add(Section(L("Perilaku", "Behavior"), BehaviorSection(), "gear"));
+            stack.Children.Add(Section(L("Cadangan", "Backup"), BackupSection(), "drive"));
+            stack.Children.Add(Section(L("Tampilan", "Appearance"), AppearanceSection(), "palette"));
+            stack.Children.Add(Section(L("Pembaruan", "Updates"), UpdateSection(), "update"));
+            logSection = Section("Log", LogSection(), "doc");
             stack.Children.Add(logSection);
-            stack.Children.Add(Section(L("Tutup app", "Close the app"), QuitSection()));
+            stack.Children.Add(Section(L("Tutup app", "Close the app"), QuitSection(), "power"));
 
             scroller = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             root.Children.Add(scroller);
@@ -138,12 +138,20 @@ namespace VPNConnect.Ui
             return e;
         }
 
-        FrameworkElement Section(string title, UIElement content)
+        FrameworkElement Section(string title, UIElement content, string icon = null)
         {
             var p = Theme.P;
             var holder = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-            var header = Theme.Text(title, 13, p.InkMuted, FontWeights.SemiBold);
-            header.Margin = new Thickness(6, 0, 0, 6);
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 6) };
+            if (icon != null)
+            {
+                var glyph = Glyphs.Icon(icon, p.AccentStrong, 14);
+                glyph.Margin = new Thickness(0, 0, 7, 0);
+                header.Children.Add(glyph);
+            }
+            var text = Theme.Text(title, 13, p.InkMuted, FontWeights.SemiBold);
+            text.VerticalAlignment = VerticalAlignment.Center;
+            header.Children.Add(text);
             holder.Children.Add(header);
             holder.Children.Add(Theme.Glass(18, content, new Thickness(16, 8, 16, 8)));
             return holder;
@@ -263,7 +271,7 @@ namespace VPNConnect.Ui
             })));
 
             var profile = new DockPanel();
-            var choose = PillButton.OfText(L("Pilih…", "Choose…"));
+            var choose = PillButton.OfText(L("Pilih", "Choose"), false, "folder");
             choose.Margin = new Thickness(10, 0, 0, 0);
             DockPanel.SetDock(choose, Dock.Right);
             profile.Children.Add(choose);
@@ -357,8 +365,8 @@ namespace VPNConnect.Ui
             s.Children.Add(Spaced(Theme.Text(L("Pindahkan server, akun, seed TOTP, dan profil .ovpn ke laptop lain. Berkas .vpnc dienkripsi dengan kata sandi yang kamu buat, dan bisa dibuka VPN Connect di Windows, Mac, maupun Android.",
                                                "Move the server, account, TOTP seed, and .ovpn profile to another computer. The .vpnc file is encrypted with a passphrase you choose and opens in VPN Connect on Windows, Mac, and Android."), 13, p.InkMuted), 8));
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 8) };
-            var export = PillButton.OfText(L("Ekspor…", "Export…"), true);
-            var import = PillButton.OfText(L("Impor…", "Import…"));
+            var export = PillButton.OfText(L("Ekspor", "Export"), true, "upload");
+            var import = PillButton.OfText(L("Impor", "Import"), false, "download");
             import.Margin = new Thickness(8, 0, 0, 0);
             row.Children.Add(export);
             row.Children.Add(import);
@@ -527,12 +535,12 @@ namespace VPNConnect.Ui
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             if (updater.State == UpdateState.Available || updater.State == UpdateState.Ready)
             {
-                var now = PillButton.OfText(L("Perbarui sekarang", "Update now"), true);
+                var now = PillButton.OfText(L("Perbarui sekarang", "Update now"), true, "download");
                 now.Margin = new Thickness(8, 0, 0, 0);
                 now.Clicked += async () => await updater.UpdateNow();
                 buttons.Children.Add(now);
             }
-            var check = PillButton.OfText(L("Cek update", "Check for updates"));
+            var check = PillButton.OfText(L("Cek update", "Check for updates"), false, "refresh");
             check.Margin = new Thickness(8, 0, 0, 0);
             check.IsEnabled = updater.State != UpdateState.Checking && updater.State != UpdateState.Downloading && updater.State != UpdateState.Installing;
             check.Clicked += async () => await updater.Check();
@@ -561,20 +569,20 @@ namespace VPNConnect.Ui
             var version = updater.Release?.Version ?? "";
             switch (updater.State)
             {
-                case UpdateState.Checking: status = L("Mengecek…", "Checking…"); break;
+                case UpdateState.Checking: status = L("Mengecek", "Checking"); break;
                 case UpdateState.UpToDate: status = L("Sudah versi terbaru", "You have the latest version"); break;
                 case UpdateState.Available: status = L("Versi " + version + " tersedia", "Version " + version + " available"); break;
                 case UpdateState.Downloading:
                     if (updater.DownloadDone) status = L("Unduhan selesai 100%", "Download complete 100%");
-                    else if (updater.Verifying) status = L("Memeriksa keamanan versi " + version + "…", "Checking version " + version + "…");
+                    else if (updater.Verifying) status = L("Memeriksa keamanan versi " + version, "Checking version " + version);
                     else
                     {
-                        var percent = updater.Progress.HasValue ? " " + (int)Math.Round(updater.Progress.Value * 100) + "%" : "";
-                        status = L("Mengunduh versi " + version + "…" + percent, "Downloading version " + version + "…" + percent);
+                        var percent = updater.Progress.HasValue ? " (" + (int)Math.Round(updater.Progress.Value * 100) + "%)" : "";
+                        status = L("Mengunduh versi " + version + percent, "Downloading version " + version + percent);
                     }
                     break;
                 case UpdateState.Ready: status = L("Versi " + version + " siap dipasang", "Version " + version + " is ready to install"); break;
-                case UpdateState.Installing: status = L("Memasang pembaruan terbaru…", "Installing the latest update…"); break;
+                case UpdateState.Installing: status = L("Memasang pembaruan terbaru", "Installing the latest update"); break;
                 case UpdateState.Failed: status = updater.Error; break;
                 default: status = L("Belum dicek", "Not checked yet"); break;
             }
@@ -634,12 +642,12 @@ namespace VPNConnect.Ui
             };
             s.Children.Add(logBox);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-            var copy = PillButton.OfText(L("Salin log", "Copy log"));
+            var copy = PillButton.OfText(L("Salin log", "Copy log"), false, "copy");
             copy.Clicked += () =>
             {
                 try { Clipboard.SetText(string.Join("\r\n", ShownLogs().Select(Describe).ToArray())); } catch (Exception) { }
             };
-            var clear = PillButton.OfText(L("Bersihkan", "Clear"));
+            var clear = PillButton.OfText(L("Bersihkan", "Clear"), false, "trash");
             clear.Margin = new Thickness(8, 0, 0, 0);
             clear.Clicked += () =>
             {
@@ -693,7 +701,7 @@ namespace VPNConnect.Ui
         {
             var p = Theme.P;
             var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
-            var quit = PillButton.OfText(L("Keluar dari VPN Connect", "Quit VPN Connect"));
+            var quit = PillButton.OfText(L("Keluar dari VPN Connect", "Quit VPN Connect"), false, "power");
             quit.VerticalAlignment = VerticalAlignment.Center;
             quit.Margin = new Thickness(12, 0, 0, 0);
             quit.Clicked += () => QuitRequested?.Invoke();
