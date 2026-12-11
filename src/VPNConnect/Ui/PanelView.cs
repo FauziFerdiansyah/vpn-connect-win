@@ -77,16 +77,20 @@ namespace VPNConnect.Ui
             TextElement.SetFontFamily(root, Theme.Font);
 
             var header = new DockPanel { LastChildFill = true };
-            var settingsButton = new PillButton(Glyphs.Sliders(p.Ink), false, L("Pengaturan", "Settings")) { Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(8, 0, 0, 0) };
+            var sliders = (FrameworkElement)Glyphs.Sliders(p.Ink);
+            sliders.HorizontalAlignment = HorizontalAlignment.Center;
+            sliders.VerticalAlignment = VerticalAlignment.Center;
+            // Square, so the capsule radius makes it a circle like the icon buttons in the other apps.
+            var settingsButton = new PillButton(sliders, false, L("Pengaturan", "Settings")) { Width = 38, Height = 38, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             settingsButton.Clicked += () => OpenSettings?.Invoke(false);
             var mode = AppSettings.Current.Theme;
-            var themeLabel = new StackPanel { Orientation = Orientation.Horizontal };
+            var themeLabel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             themeLabel.Children.Add(Glyphs.ThemeIcon(mode, p.Ink));
             var themeText = Theme.Text(mode == "light" ? L("Terang", "Light") : mode == "dark" ? L("Gelap", "Dark") : "Auto", 12.5, p.Ink, FontWeights.Medium);
             themeText.Margin = new Thickness(6, 0, 0, 0);
             themeText.VerticalAlignment = VerticalAlignment.Center;
             themeLabel.Children.Add(themeText);
-            var themeButton = new PillButton(themeLabel, false, L("Tema: ", "Theme: ") + themeText.Text) { ToolTip = L("Ganti tema", "Change theme") };
+            var themeButton = new PillButton(themeLabel, false, L("Tema: ", "Theme: ") + themeText.Text) { ToolTip = L("Ganti tema", "Change theme"), Height = 38, VerticalAlignment = VerticalAlignment.Center };
             themeButton.Clicked += () =>
             {
                 var s = AppSettings.Current;
