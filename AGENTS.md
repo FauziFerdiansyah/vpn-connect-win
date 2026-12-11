@@ -7,7 +7,7 @@ Windows tray app (C#, WPF built entirely in code, no XAML) for the OpenVPN SCRV1
 - `src/VPNConnect/VpnController.cs`: session + supervisor, ported from the Mac `VPNController` (network change, resume from sleep, connect timeout, backoff, TOTP-window retry after a rejected login).
 - `src/VPNConnect/OpenVpnLauncher.cs`: starts openvpn.exe through OpenVPN's interactive service (`\\.\pipe\openvpn\service`, startup data = workdir, options, stdin as NUL-terminated UTF-16). Only `--config` is passed on the command line because the service whitelists options; everything else goes in the generated config. Falls back to a direct launch only when the app is elevated.
 - Management interface on 127.0.0.1 with a random port and a one-time password file in `%LOCALAPPDATA%\VPNConnect`, deleted once OpenVPN has read it.
-- `Ui/`: tray panel (`PanelView` in `PopupWindow`), `SettingsWindow`, `Backdrop`, `PowerToggle`, `TrafficChart`. Same look as the Mac and Android apps.
+- `Ui/`: tray panel (`PanelView` in `PopupWindow`), `SettingsWindow`, `Backdrop`, `PowerToggle`, `TrafficChart`. Same look as the Mac and Android apps. `HeaderLogo` swaps to the animated turbo snail while connected (`assets/snail-turbo-strip.png`, 48 frames at 41 ms; WPF on .NET 4.5 cannot decode WebP).
 - `installer/VPNConnect.iss`: Inno Setup. Bundles the official OpenVPN MSIs (`scripts/openvpn-msi.txt`, SHA-256 pinned): 2.7.10 on Windows 10+, 2.6.23 on Windows 8/8.1.
 
 ## Commands

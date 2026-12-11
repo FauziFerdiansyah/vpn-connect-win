@@ -28,6 +28,6 @@
     <Reference Include="System.Security" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="..\..\assets\*.ico;..\..\assets\snail.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\assets\*.ico;..\..\assets\snail.png;..\..\assets\snail-turbo-strip.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

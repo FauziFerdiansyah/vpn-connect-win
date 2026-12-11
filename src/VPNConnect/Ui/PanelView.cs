@@ -54,6 +54,7 @@ namespace VPNConnect.Ui
         readonly IVpnView vpn;
         TextBlock title, detail, hint, rxValue, rxUnit, txValue, txUnit, server, tunnel, totalDown, totalUp;
         PowerToggle toggle;
+        HeaderLogo logo;
         TrafficChart chart;
         UIElement placeholder;
         TextBlock placeholderText;
@@ -102,7 +103,8 @@ namespace VPNConnect.Ui
             header.Children.Add(settingsButton);
             header.Children.Add(themeButton);
             var brand = new StackPanel { Orientation = Orientation.Horizontal };
-            brand.Children.Add(new Image { Source = Theme.Snail, Width = 40, Height = 40 });
+            logo = new HeaderLogo(40);
+            brand.Children.Add(logo);
             var name = Theme.Text("VPN Connect", 17, p.Ink, FontWeights.SemiBold);
             name.VerticalAlignment = VerticalAlignment.Center;
             name.Margin = new Thickness(8, 0, 0, 0);
@@ -235,6 +237,7 @@ namespace VPNConnect.Ui
             var needsSetup = !phase.IsActive() && settings.Missing().Count > 0;
             backdrop.Set(phase == Phase.Connected ? 1 : isOn ? 0.7 : 0.45, phase == Phase.Connected, animate);
             title.Text = PhaseText.Title(phase);
+            logo.Set(phase == Phase.Connected, animate);
             toggle.Set(isOn, phase.IsWorking());
             toggle.IsEnabled = phase != Phase.Disconnecting;
             hint.Text = isOn ? L("Klik untuk memutus", "Click to disconnect") : needsSetup ? L("Klik untuk membuka Pengaturan", "Click to open Settings") : L("Klik untuk menyambung", "Click to connect");
