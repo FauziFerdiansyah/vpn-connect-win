@@ -283,7 +283,9 @@ namespace VPNConnect.Ui
             stack.Children.Add(title);
             var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
             bar.Children.Add(new Spinner(16) { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-            bar.Children.Add(new SnailTrack(0) { Width = 200, VerticalAlignment = VerticalAlignment.Center });
+            var installTrack = new SnailTrack(0) { Width = 200, VerticalAlignment = VerticalAlignment.Center };
+            installTrack.Set(null);
+            bar.Children.Add(installTrack);
             stack.Children.Add(bar);
             var caption = Theme.Text(L("Windows meminta izin sekali, lalu app dibuka ulang otomatis dan VPN tersambung lagi.", "Windows asks for permission once, then the app restarts by itself and the VPN reconnects."), 12.5, p.InkMuted);
             caption.TextAlignment = TextAlignment.Center;

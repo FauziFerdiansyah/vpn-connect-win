@@ -1,5 +1,7 @@
 # VPN Connect untuk Windows
 
+<p align="center"><b>Bahasa Indonesia</b> · <a href="README.en.md">English</a></p>
+
 [![CI](https://github.com/FauziFerdiansyah/vpn-connect-win/actions/workflows/build.yml/badge.svg)](https://github.com/FauziFerdiansyah/vpn-connect-win/actions/workflows/build.yml)
 [![Rilis](https://img.shields.io/github/v/release/FauziFerdiansyah/vpn-connect-win)](https://github.com/FauziFerdiansyah/vpn-connect-win/releases/latest)
 [![Lisensi: GPL v3](https://img.shields.io/badge/lisensi-GPL--3.0-blue)](LICENSE)
@@ -18,9 +20,9 @@ Aplikasi VPN satu klik di tray Windows untuk server OpenVPN yang meminta passwor
 
 | Platform | Repo | Unduh |
 | --- | --- | --- |
-| Windows | [vpn-connect-win](https://github.com/FauziFerdiansyah/vpn-connect-win) (repo ini) | [Installer .exe](https://github.com/FauziFerdiansyah/vpn-connect-win/releases/latest) |
-| macOS | [vpn-connect-mac](https://github.com/FauziFerdiansyah/vpn-connect-mac) | [DMG](https://github.com/FauziFerdiansyah/vpn-connect-mac/releases/latest) |
 | Android | [vpn-connect-android](https://github.com/FauziFerdiansyah/vpn-connect-android) | [APK](https://github.com/FauziFerdiansyah/vpn-connect-android/releases/latest) |
+| macOS | [vpn-connect-mac](https://github.com/FauziFerdiansyah/vpn-connect-mac) | [DMG](https://github.com/FauziFerdiansyah/vpn-connect-mac/releases/latest) |
+| Windows | [vpn-connect-win](https://github.com/FauziFerdiansyah/vpn-connect-win) (repo ini) | [Installer .exe](https://github.com/FauziFerdiansyah/vpn-connect-win/releases/latest) |
 
 Ketiganya memakai cara login, perilaku sambung ulang, dan tampilan yang sama.
 
@@ -34,7 +36,8 @@ Ketiganya memakai cara login, perilaku sambung ulang, dan tampilan yang sama.
 - **Grafik lalu lintas langsung.** Unduh dan unggah 60 detik terakhir, bergerak mulus.
 - **Pembaruan dari dalam app.** Versi baru di halaman Releases dicek dan diunduh otomatis, lalu dipasang dengan satu klik "Perbarui" tanpa instal ulang manual. Unduhan diverifikasi dengan hash SHA-256 dari GitHub, dan VPN tersambung lagi setelah app dibuka ulang.
 - **Log aplikasi** yang bisa disalin, berguna saat bertanya ke admin VPN.
-- **Tema terang, gelap, dan otomatis**, bahasa Indonesia dan Inggris, transparansi jendela bisa diatur.
+- **Bahasa Inggris dan Indonesia**, dipilih dari dropdown di Pengaturan (bawaannya English, atau ikuti bahasa Windows).
+- **Tema terang, gelap, dan otomatis**, transparansi jendela bisa diatur.
 
 ## Privasi
 
