@@ -25,6 +25,23 @@ namespace VPNConnect
     {
         public static readonly Updater Shared = new Updater();
         const string LatestUrl = "https://api.github.com/repos/FauziFerdiansyah/vpn-connect-win/releases/latest";
+        const string ManifestUrl = "https://github.com/FauziFerdiansyah/vpn-connect-win/releases/latest/download/latest.json";
+        static string TagManifestUrl(string version) => "https://github.com/FauziFerdiansyah/vpn-connect-win/releases/download/v" + version + "/latest.json";
+
+        /// <summary>latest.json first (no rate limit); the GitHub API only for releases made before the manifest existed.</summary>
+        static async Task<ReleaseInfo> FetchLatest()
+        {
+            try
+            {
+                using (var client = Client())
+                {
+                    var manifest = Updates.ParseManifest(await client.DownloadStringTaskAsync(ManifestUrl));
+                    if (manifest != null) return manifest;
+                }
+            }
+            catch (WebException) { }
+            using (var client = Client()) return Updates.ParseLatest(await client.DownloadStringTaskAsync(LatestUrl), ".exe");
+        }
         static string ResumeMarker => Path.Combine(AppSettings.LocalDir, "resume-after-update");
 
         public UpdateState State { get; private set; } = UpdateState.Idle;
@@ -91,10 +108,16 @@ namespace VPNConnect
             Changed?.Invoke();
             try
             {
-                string json;
-                using (var client = Client()) json = await client.DownloadStringTaskAsync("https://api.github.com/repos/FauziFerdiansyah/vpn-connect-win/releases/tags/v" + CurrentVersion);
+                string notes;
+                try
+                {
+                    using (var client = Client()) notes = Updates.ParseManifest(await client.DownloadStringTaskAsync(TagManifestUrl(CurrentVersion)))?.Notes;
+                }
+                catch (WebException) { notes = null; }
+                if (notes == null)
+                    using (var client = Client()) notes = Updates.ParseBody(await client.DownloadStringTaskAsync("https://api.github.com/repos/FauziFerdiansyah/vpn-connect-win/releases/tags/v" + CurrentVersion));
                 if (JustUpdatedVersion != CurrentVersion) return;
-                JustUpdatedHighlights = Updates.Highlights(Updates.ParseBody(json));
+                JustUpdatedHighlights = Updates.Highlights(notes);
                 Changed?.Invoke();
             }
             catch (Exception) { }
@@ -138,9 +161,7 @@ namespace VPNConnect
             Set(UpdateState.Checking);
             try
             {
-                string json;
-                using (var client = Client()) json = await client.DownloadStringTaskAsync(LatestUrl);
-                var release = Updates.ParseLatest(json, ".exe");
+                var release = await FetchLatest();
                 if (release == null)
                 {
                     Set(UpdateState.Failed, L("Info rilis di GitHub tidak terbaca.", "Could not read the release info on GitHub."));

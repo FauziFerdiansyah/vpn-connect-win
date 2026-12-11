@@ -114,4 +114,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $setup = Get-ChildItem installer\Output\*.exe | Select-Object -First 1
-          gh release create $env:GITHUB_REF_NAME $setup.FullName --title "VPN Connect $($env:GITHUB_REF_NAME.TrimStart('v')) untuk Windows" --notes-file installer\release-notes.md
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $repo = 'https://github.com/FauziFerdiansyah/vpn-connect-win'
+          # latest.json lets the in-app updater check without the GitHub API's anonymous rate limit.
+          $manifest = [ordered]@{
+            version = $version
+            asset = $setup.Name
+            url = "$repo/releases/download/$($env:GITHUB_REF_NAME)/$($setup.Name)"
+            sha256 = (Get-FileHash -Algorithm SHA256 $setup.FullName).Hash.ToLowerInvariant()
+            notes = (Get-Content installer\release-notes.md -Raw)
+            page = "$repo/releases/tag/$($env:GITHUB_REF_NAME)"
+          }
+          $manifest | ConvertTo-Json | Set-Content -Encoding utf8NoBOM latest.json
+          gh release create $env:GITHUB_REF_NAME $setup.FullName latest.json --title "VPN Connect $version untuk Windows" --notes-file installer\release-notes.md

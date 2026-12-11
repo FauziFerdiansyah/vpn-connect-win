@@ -69,6 +69,46 @@ namespace VPNConnect.Core
             };
         }
 
+#pragma warning disable 0649 // Filled in by the JSON serializer.
+        [DataContract]
+        sealed class Manifest
+        {
+            [DataMember(Name = "version")] public string Version;
+            [DataMember(Name = "asset")] public string Asset;
+            [DataMember(Name = "url")] public string Url;
+            [DataMember(Name = "sha256")] public string Sha256;
+            [DataMember(Name = "notes")] public string Notes;
+            [DataMember(Name = "page")] public string Page;
+        }
+#pragma warning restore 0649
+
+        /// <summary>
+        /// Parses latest.json, the small manifest attached to every release. It is fetched as a release download,
+        /// which is not subject to the GitHub API's 60-requests-per-hour limit for anonymous clients.
+        /// </summary>
+        public static ReleaseInfo ParseManifest(string json)
+        {
+            Manifest m;
+            try
+            {
+                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json ?? "")))
+                    m = (Manifest)new DataContractJsonSerializer(typeof(Manifest)).ReadObject(stream);
+            }
+            catch (Exception) { return null; }
+            if (m == null || string.IsNullOrEmpty(m.Version) || string.IsNullOrEmpty(m.Url) || string.IsNullOrEmpty(m.Asset)) return null;
+            if (!m.Url.StartsWith("https://github.com/FauziFerdiansyah/", StringComparison.Ordinal)) return null;
+            var sha = (m.Sha256 ?? "").ToLowerInvariant();
+            return new ReleaseInfo
+            {
+                Version = m.Version.TrimStart('v', 'V'),
+                Notes = m.Notes ?? "",
+                PageUrl = m.Page,
+                AssetUrl = m.Url,
+                AssetName = m.Asset,
+                Sha256 = sha.Length == 64 && sha.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) ? sha : null,
+            };
+        }
+
         /// <summary>The bullet points of a release body, without Markdown emphasis, for a short "what's new" list.</summary>
         public static string[] Highlights(string body, int limit = 4) =>
             (body ?? "").Replace("\r\n", "\n").Split('\n')

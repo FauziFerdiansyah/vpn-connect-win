@@ -220,6 +220,18 @@ public class CoreTests
     }
 
     [Fact]
+    public void ParsesReleaseManifest()
+    {
+        var json = "{\"version\":\"1.0.9\",\"asset\":\"VPN-Connect-Setup-1.0.9.exe\",\"url\":\"https://github.com/FauziFerdiansyah/vpn-connect-win/releases/download/v1.0.9/VPN-Connect-Setup-1.0.9.exe\",\"sha256\":\"BFE7714B56277BBC7695E47F7ACFC73C7B8B1F5144886E6CE106F22568085C4A\",\"notes\":\"- a / b\",\"page\":\"https://github.com/FauziFerdiansyah/vpn-connect-win/releases/tag/v1.0.9\"}";
+        var r = Updates.ParseManifest(json);
+        Assert.Equal("1.0.9", r.Version);
+        Assert.Equal("bfe7714b56277bbc7695e47f7acfc73c7b8b1f5144886e6ce106f22568085c4a", r.Sha256);
+        Assert.Equal("- a / b", r.Notes);
+        Assert.Null(Updates.ParseManifest(json.Replace("https://github.com/FauziFerdiansyah/", "https://evil.example/")));
+        Assert.Null(Updates.ParseManifest("nope"));
+    }
+
+    [Fact]
     public void ExtractsReleaseHighlights()
     {
         var body = "## What's new\r\n- **Faster** updates\n* Fixed `bug`\nplain line\n- third\n- fourth\n- fifth";

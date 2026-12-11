@@ -1,8 +1,9 @@
 VPN Connect untuk Windows.
 
 ## What's new / Yang baru
-- Backup popup now matches the update popup / Popup cadangan kini sama dengan popup pembaruan
-- Icons instead of text symbols / Ikon menggantikan simbol teks
+- Animated backup import and export with a success check / Animasi saat impor dan ekspor cadangan, dengan tanda berhasil
+- Icons next to every Settings section and on buttons / Ikon di setiap bagian Pengaturan dan di tombol
+- Update checks no longer hit GitHub's rate limit / Pengecekan pembaruan tidak lagi terkena batas GitHub
 
 ## Kebutuhan
 - Windows 8, 8.1, 10, atau 11 (64-bit, 32-bit, atau ARM64).
