@@ -1,9 +1,9 @@
 VPN Connect untuk Windows.
 
 ## What's new / Yang baru
+- Encrypted .vpnc backup: export your setup and import it on a new computer, also from a Mac / Cadangan .vpnc terenkripsi: ekspor pengaturan lalu impor di komputer baru, termasuk dari Mac
 - After an update, the panel shows what changed / Setelah pembaruan, panel menampilkan apa yang berubah
-- Smoother update flow: full bar at 100%, then a spinner while checking and installing / Alur pembaruan lebih mulus: bar penuh di 100%, lalu spinner saat memeriksa dan memasang
-- Language dropdown in Settings, English by default / Pilihan bahasa berupa dropdown di Pengaturan, bawaannya English
+- Smoother update flow with a full bar at 100% and spinners / Alur pembaruan lebih mulus dengan bar penuh di 100% dan spinner
 
 ## Kebutuhan
 - Windows 8, 8.1, 10, atau 11 (64-bit, 32-bit, atau ARM64).
