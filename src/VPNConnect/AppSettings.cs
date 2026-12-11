@@ -134,6 +134,54 @@ namespace VPNConnect
             return out_;
         }
 
+        /// <summary>Everything a new PC, Mac, or Android phone needs, ready to be encrypted into a .vpnc file.</summary>
+        public BackupData MakeBackup()
+        {
+            var backup = new BackupData { ExportedFrom = "windows", ExportedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ") };
+            backup.Server.Host = Host.Trim();
+            backup.Server.Port = Port;
+            backup.Server.Proto = Proto;
+            backup.Account.Username = Username;
+            backup.Account.Password = Password;
+            backup.Account.TotpSeed = TotpSeed;
+            try
+            {
+                if (File.Exists(ProfilePath)) backup.Profile = new BackupProfile { Name = Path.GetFileName(ProfilePath), Content = File.ReadAllText(ProfilePath) };
+            }
+            catch (Exception) { }
+            backup.Preferences.AutoConnect = AutoConnect;
+            backup.Preferences.AutoReconnect = AutoReconnect;
+            backup.Preferences.Theme = Theme;
+            backup.Preferences.Language = Language;
+            return backup;
+        }
+
+        /// <summary>Replaces the current setup with a backup. The profile goes into this app's own folder.</summary>
+        public void Apply(BackupData backup)
+        {
+            if (backup.Profile != null && !string.IsNullOrEmpty(backup.Profile.Content))
+            {
+                var dir = Path.Combine(Dir, "profiles");
+                Directory.CreateDirectory(dir);
+                var safe = new string(Path.GetFileName(backup.Profile.Name ?? "").Where(c => char.IsLetterOrDigit(c) || "._- ".IndexOf(c) >= 0).ToArray());
+                var name = safe.Length == 0 || safe.StartsWith(".") ? "profile.ovpn" : safe;
+                var path = Path.Combine(dir, name);
+                File.WriteAllText(path, backup.Profile.Content);
+                ProfilePath = path;
+            }
+            Host = backup.Server.Host ?? "";
+            Port = backup.Server.Port ?? "";
+            Proto = ConfigBuilder.Protocols.Contains(backup.Server.Proto) ? backup.Server.Proto : "tcp-client";
+            Username = backup.Account.Username ?? "";
+            Password = backup.Account.Password ?? "";
+            TotpSeed = backup.Account.TotpSeed ?? "";
+            AutoConnect = backup.Preferences.AutoConnect;
+            AutoReconnect = backup.Preferences.AutoReconnect;
+            if (new[] { "system", "light", "dark" }.Contains(backup.Preferences.Theme)) Theme = backup.Preferences.Theme;
+            if (new[] { "system", "id", "en" }.Contains(backup.Preferences.Language)) Language = backup.Preferences.Language;
+            Save();
+        }
+
         public bool LaunchAtLogin
         {
             get

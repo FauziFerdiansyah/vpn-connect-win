@@ -1,0 +1,15 @@
+{
+  "cipher" : {
+    "iv" : "WbJM7TAVJoQVAqDP4ECrsQ==",
+    "mac" : "vR6NMP6Fx3LR\/s3ZzP6BSL53m2gJjfKvB9CJpudww44=",
+    "name" : "AES-256-CBC+HMAC-SHA256"
+  },
+  "data" : "amTCpDatN1XEa\/53lJFctfrVyXWKUUrlHLckE1+d5NROCVx\/+1npkcLLzKJK8cANSpONmx3KKRnx6oxOIsLyGaG5HJ4ePbuDZFoeSVQiCiyszKXZOMyMcKRLyxPzeO+14R9FrUet7biOVkD67FNjljyxy\/HvmnaqaPolcbJL6d3rDZGmZHpyXNPwh02UfhftmH3C31XJhg+K2Y8tAfUqATXDJIOxH3afG\/+wC4sxm\/zOd610xEVp\/rej5+l\/Z8L0IN9aVqWz7EDZUGSKNbQKhFbIIvzFKdjrRIMmjk0kX0cSrEO3TuRue3s6am2b\/MPI2LudUPd71EaIlHfplnOVx6FkJe8QnAGWQoAI6ZQSCbt80tWsJ3lU155OkgCeB8Hkjjh05RAAqWbrdejel9ewMHj7qUeyQv95wiIe9IujesmQZFLOC6LGdCIBLa9N4ZGMpXwRkShA2l6d4PScM50az3Zf39f2zMvDGYj8V98hvWO\/wb1syWN\/yDvOmb8eys9rePXK33NiG2IirMiqBzx4YmiTGgZAbN3\/mLnSksK7OnM=",
+  "format" : "vpnc",
+  "kdf" : {
+    "iterations" : 1000,
+    "name" : "PBKDF2-HMAC-SHA256",
+    "salt" : "IECrfNjiND9i9vE+IRlkcg=="
+  },
+  "version" : 1
+}

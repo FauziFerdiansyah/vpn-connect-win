@@ -35,6 +35,7 @@ Ketiganya memakai cara login, perilaku sambung ulang, dan tampilan yang sama.
 - **Installer lengkap.** OpenVPN resmi ikut dipasang kalau belum ada: 2.7.10 untuk Windows 10/11, 2.6.23 untuk Windows 8/8.1.
 - **Grafik lalu lintas langsung.** Unduh dan unggah 60 detik terakhir, bergerak mulus.
 - **Pembaruan dari dalam app.** Versi baru di halaman Releases dicek dan diunduh otomatis, lalu dipasang dengan satu klik "Perbarui" tanpa instal ulang manual. Unduhan diverifikasi dengan hash SHA-256 dari GitHub, dan VPN tersambung lagi setelah app dibuka ulang.
+- **Cadangan `.vpnc`.** Ekspor server, akun, seed TOTP, dan profil `.ovpn` ke satu berkas terenkripsi (dikunci kata sandi buatan kamu), lalu impor di laptop baru. Berkasnya bisa dibuka VPN Connect di Windows, Mac, dan Android ([format](docs/vpnc-format.md)).
 - **Log aplikasi** yang bisa disalin, berguna saat bertanya ke admin VPN.
 - **Bahasa Inggris dan Indonesia**, dipilih dari dropdown di Pengaturan (bawaannya English, atau ikuti bahasa Windows).
 - **Tema terang, gelap, dan otomatis**, transparansi jendela bisa diatur.

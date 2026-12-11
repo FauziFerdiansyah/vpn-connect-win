@@ -82,6 +82,7 @@ namespace VPNConnect.Ui
             stack.Children.Add(Section("Server", ServerSection()));
             stack.Children.Add(Section(L("Akun", "Account"), AccountSection()));
             stack.Children.Add(Section(L("Perilaku", "Behavior"), BehaviorSection()));
+            stack.Children.Add(Section(L("Cadangan", "Backup"), BackupSection()));
             stack.Children.Add(Section(L("Tampilan", "Appearance"), AppearanceSection()));
             stack.Children.Add(Section(L("Pembaruan", "Updates"), UpdateSection()));
             logSection = Section("Log", LogSection());
@@ -343,6 +344,107 @@ namespace VPNConnect.Ui
                 Settings.Save();
             }, L("Juga menyambung ulang setelah ganti WiFi atau bangun dari tidur.", "Also reconnects after switching Wi-Fi or waking from sleep.")));
             return s;
+        }
+
+        TextBlock backupMessage;
+
+        UIElement BackupSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            s.Children.Add(Spaced(Theme.Text(L("Pindahkan server, akun, seed TOTP, dan profil .ovpn ke laptop lain. Berkas .vpnc dienkripsi dengan kata sandi yang kamu buat, dan bisa dibuka VPN Connect di Windows, Mac, maupun Android.",
+                                               "Move the server, account, TOTP seed, and .ovpn profile to another computer. The .vpnc file is encrypted with a passphrase you choose and opens in VPN Connect on Windows, Mac, and Android."), 13, p.InkMuted), 8));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 8) };
+            var export = PillButton.OfText(L("Ekspor…", "Export…"), true);
+            var import = PillButton.OfText(L("Impor…", "Import…"));
+            import.Margin = new Thickness(8, 0, 0, 0);
+            row.Children.Add(export);
+            row.Children.Add(import);
+            s.Children.Add(row);
+            backupMessage = Theme.Text("", 12.5, p.Ink);
+            backupMessage.Margin = new Thickness(0, 0, 0, 8);
+            backupMessage.Visibility = Visibility.Collapsed;
+            s.Children.Add(backupMessage);
+            export.Clicked += ExportBackup;
+            import.Clicked += ImportBackup;
+            return s;
+        }
+
+        void ShowBackupMessage(string text, bool ok)
+        {
+            if (backupMessage == null) return;
+            backupMessage.Text = (ok ? "\u2713 " : "") + text;
+            backupMessage.Foreground = Theme.Brush(ok ? Theme.P.Ink : Theme.P.Danger);
+            backupMessage.Visibility = Visibility.Visible;
+        }
+
+        void ExportBackup()
+        {
+            var backup = Settings.MakeBackup();
+            string file = null;
+            var dialog = new PassphraseDialog(this, true)
+            {
+                Work = secret =>
+                {
+                    try
+                    {
+                        file = Backup.Encrypt(backup, secret);
+                        return null;
+                    }
+                    catch (Exception) { return L("Cadangan tidak bisa dibuat.", "Could not create the backup."); }
+                },
+            };
+            if (dialog.ShowDialog() != true || file == null) return;
+            var save = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = "VPN-Connect-" + DateTime.Now.ToString("yyyy-MM-dd") + Backup.Extension,
+                DefaultExt = Backup.Extension,
+                Filter = L("Cadangan VPN Connect", "VPN Connect backup") + " (*.vpnc)|*.vpnc",
+            };
+            if (save.ShowDialog(this) != true) return;
+            try
+            {
+                File.WriteAllText(save.FileName, file);
+                ShowBackupMessage(L("Cadangan tersimpan: ", "Backup saved: ") + Path.GetFileName(save.FileName), true);
+            }
+            catch (Exception e) { ShowBackupMessage(L("Berkas tidak bisa disimpan: ", "Could not save the file: ") + e.Message, false); }
+        }
+
+        void ImportBackup()
+        {
+            var open = new Microsoft.Win32.OpenFileDialog { Filter = L("Cadangan VPN Connect", "VPN Connect backup") + " (*.vpnc)|*.vpnc|" + L("Semua berkas", "All files") + " (*.*)|*.*" };
+            if (open.ShowDialog(this) != true) return;
+            string text;
+            try { text = File.ReadAllText(open.FileName); }
+            catch (Exception e)
+            {
+                ShowBackupMessage(e.Message, false);
+                return;
+            }
+            BackupData backup = null;
+            var dialog = new PassphraseDialog(this, false)
+            {
+                Work = secret =>
+                {
+                    try
+                    {
+                        backup = Backup.Decrypt(text, secret);
+                        return null;
+                    }
+                    catch (BackupException e) when (e.WrongPassword) { return L("Kata sandi salah, atau berkasnya rusak.", "Wrong passphrase, or the file is damaged."); }
+                    catch (BackupException e) when (e.Message.StartsWith("unsupported")) { return L("Berkas ini dibuat versi VPN Connect yang lebih baru. Perbarui app ini dulu.", "This file was made by a newer VPN Connect. Update this app first."); }
+                    catch (Exception) { return L("Ini bukan berkas cadangan VPN Connect yang valid.", "This is not a valid VPN Connect backup file."); }
+                },
+            };
+            if (dialog.ShowDialog() != true || backup == null) return;
+            try
+            {
+                Settings.Apply(backup);
+                var from = backup.ExportedFrom == "macos" ? "Mac" : backup.ExportedFrom == "windows" ? "Windows" : backup.ExportedFrom == "android" ? "Android" : backup.ExportedFrom;
+                Build();
+                ShowBackupMessage(L("Cadangan dari " + from + " dipasang.", "Backup from " + from + " restored."), true);
+            }
+            catch (Exception e) { ShowBackupMessage(L("Cadangan tidak bisa dipasang: ", "Could not restore the backup: ") + e.Message, false); }
         }
 
         UIElement AppearanceSection()

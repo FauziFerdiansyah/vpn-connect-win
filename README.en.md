@@ -35,6 +35,7 @@ All three share the same login method, reconnect behavior, and look.
 - **Complete installer.** The official OpenVPN is installed too if it is missing: 2.7.10 on Windows 10/11, 2.6.23 on Windows 8/8.1.
 - **Updates from inside the app.** New versions on the Releases page are checked and downloaded automatically, then installed with one "Update" click, with no manual reinstall. Downloads are checked against GitHub's SHA-256 hash, and the VPN reconnects after the app restarts.
 - **Live traffic chart.** Download and upload for the last 60 seconds, moving smoothly.
+- **`.vpnc` backups.** Export the server, account, TOTP seed, and `.ovpn` profile into one encrypted file (locked with a passphrase you choose), then import it on a new computer. The file opens in VPN Connect on Windows, Mac, and Android ([format](docs/vpnc-format.md)).
 - **Copyable app log**, handy when asking the VPN admin for help.
 - **English and Indonesian**, chosen from a dropdown in Settings (English by default, or follow the Windows language).
 - **Light, dark, and automatic theme**, with adjustable window transparency.

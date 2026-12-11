@@ -228,6 +228,61 @@ public class CoreTests
         Assert.Equal("x", Updates.ParseBody("{\"tag_name\":\"v1\",\"body\":\"x\"}"));
     }
 
+    static string Hex(byte[] b) => BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
+
+    [Fact]
+    public void Pbkdf2Sha256MatchesPublishedVectors()
+    {
+        var pw = System.Text.Encoding.ASCII.GetBytes("password");
+        var salt = System.Text.Encoding.ASCII.GetBytes("salt");
+        Assert.Equal("120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b", Hex(Backup.Pbkdf2Sha256(pw, salt, 1, 32)));
+        Assert.Equal("c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a", Hex(Backup.Pbkdf2Sha256(pw, salt, 4096, 32)));
+    }
+
+    [Fact]
+    public void OpensTheReferenceVpncFile()
+    {
+        // Made with Python + OpenSSL from the spec, so every platform proves it reads the same format.
+        var data = Backup.Decrypt(System.IO.File.ReadAllText("reference.vpnc"), "correct horse battery staple");
+        Assert.Equal("vpn.example.com", data.Server.Host);
+        Assert.Equal("443", data.Server.Port);
+        Assert.Equal("tcp-client", data.Server.Proto);
+        Assert.Equal("someone", data.Account.Username);
+        Assert.Equal("p@ss=word#1", data.Account.Password);
+        Assert.Equal(RfcSeed, data.Account.TotpSeed);
+        Assert.Equal("client.ovpn", data.Profile.Name);
+        Assert.Contains("<ca>", data.Profile.Content);
+        Assert.True(data.Preferences.AutoConnect);
+        Assert.Equal("dark", data.Preferences.Theme);
+        var mac = Backup.Decrypt(System.IO.File.ReadAllText("mac.vpnc"), "correct horse battery staple");
+        Assert.Equal("macos", mac.ExportedFrom);
+        Assert.Equal("from-mac", mac.Account.Username);
+        Assert.Equal("m@c pass", mac.Account.Password);
+        Assert.Equal("work.ovpn", mac.Profile.Name);
+        Assert.Equal("light", mac.Preferences.Theme);
+        var wrong = Assert.Throws<BackupException>(() => Backup.Decrypt(System.IO.File.ReadAllText("reference.vpnc"), "wrong passphrase!"));
+        Assert.True(wrong.WrongPassword);
+    }
+
+    [Fact]
+    public void BackupRoundTripsAndDetectsTampering()
+    {
+        var data = new BackupData { ExportedFrom = "windows" };
+        data.Server.Host = "vpn.example.com";
+        data.Account.Password = "secret \"quoted\" ü";
+        data.Profile = new BackupProfile { Name = "a.ovpn", Content = "client\r\n" };
+        var file = Backup.Encrypt(data, "long enough pass", 1000);
+        Assert.DoesNotContain("secret", file);
+        Assert.DoesNotContain("vpn.example.com", file);
+        var back = Backup.Decrypt(file, "long enough pass");
+        Assert.Equal("secret \"quoted\" ü", back.Account.Password);
+        Assert.Equal("client\r\n", back.Profile.Content);
+        var tampered = file.Replace("\"data\":\"", "\"data\":\"AAAA");
+        Assert.Throws<BackupException>(() => Backup.Decrypt(tampered, "long enough pass"));
+        Assert.Throws<BackupException>(() => Backup.Decrypt("{}", "x"));
+        Assert.Throws<ArgumentException>(() => Backup.Encrypt(data, "short"));
+    }
+
     [Fact]
     public void ThemeContrastMeetsWcag()
     {

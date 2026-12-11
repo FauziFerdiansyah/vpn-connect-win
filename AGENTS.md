@@ -11,6 +11,8 @@ Windows tray app (C#, WPF built entirely in code, no XAML) for the OpenVPN SCRV1
 - `Ui/`: tray panel (`PanelView` in `PopupWindow`), `SettingsWindow`, `Backdrop`, `PowerToggle`, `TrafficChart`. Same look as the Mac and Android apps. `HeaderLogo` swaps to the animated turbo snail while connected (`assets/snail-turbo-strip.png`, 48 frames at 41 ms; WPF on .NET 4.5 cannot decode WebP).
 - `installer/VPNConnect.iss`: Inno Setup. Bundles the official OpenVPN MSIs (`scripts/openvpn-msi.txt`, SHA-256 pinned): 2.7.10 on Windows 10+, 2.6.23 on Windows 8/8.1.
 
+- `Core/Backup.cs` + `Ui/PassphraseDialog.cs`: export/import of the whole setup as an encrypted `.vpnc` file (AES-256-CBC + HMAC-SHA256, PBKDF2-HMAC-SHA256 key). The format is shared with the Mac and Android apps; spec in `docs/vpnc-format.md`, and `tests/VPNConnect.Tests/reference.vpnc` / `mac.vpnc` must keep opening.
+
 ## Commands
 - Unit tests (any OS): `dotnet test tests/VPNConnect.Tests`
 - Build the exe (any OS, reference assemblies come from NuGet): `dotnet build src/VPNConnect -c Release`
