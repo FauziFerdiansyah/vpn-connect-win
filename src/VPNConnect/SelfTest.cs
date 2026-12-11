@@ -73,6 +73,19 @@ namespace VPNConnect
                             Save(new PanelView(off), Path.Combine(dir, "panel-disconnected-" + tag + ".png"), 360);
                         }
                         S.English = false;
+                        var release = new ReleaseInfo { Version = "1.0.2", AssetName = "VPN-Connect-Setup-1.0.2.exe" };
+                        foreach (var step in new[] { "available", "downloading", "installing" })
+                        {
+                            var updater = Updater.Shared;
+                            if (step == "available") updater.SimulateForSnapshot(UpdateState.Available, release, null, 0, 0);
+                            if (step == "downloading") updater.SimulateForSnapshot(UpdateState.Downloading, release, 0.63, 15204352, 24117248);
+                            if (step == "installing") updater.SimulateForSnapshot(UpdateState.Installing, release, null, 0, 0);
+                            var panel = new PanelView(connected);
+                            panel.Chart.FixedNow = now;
+                            panel.Refresh(false);
+                            Save(panel, Path.Combine(dir, "update-" + step + "-" + suffix + ".png"), 360);
+                        }
+                        Updater.Shared.SimulateForSnapshot(UpdateState.Idle, null, null, 0, 0);
                         Save(new PanelView(failed), Path.Combine(dir, "panel-failed-" + suffix + ".png"), 360);
                         foreach (var english in new[] { false, true })
                         {

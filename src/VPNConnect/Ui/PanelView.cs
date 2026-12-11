@@ -55,6 +55,7 @@ namespace VPNConnect.Ui
         TextBlock title, detail, hint, rxValue, rxUnit, txValue, txUnit, server, tunnel, totalDown, totalUp;
         PowerToggle toggle;
         Border updateHolder;
+        InstallingOverlay installing;
         HeaderLogo logo;
         TrafficChart chart;
         UIElement placeholder;
@@ -173,6 +174,8 @@ namespace VPNConnect.Ui
             root.Children.Add(log);
 
             Children.Add(root);
+            installing = new InstallingOverlay();
+            Children.Add(installing);
             Refresh(false);
         }
 
@@ -265,30 +268,19 @@ namespace VPNConnect.Ui
             RefreshUpdate();
         }
 
-        /// <summary>Banner under the header while a newer version is available, downloading, or ready.</summary>
+        /// <summary>Card under the header while a newer version is available, downloading, or ready; overlay while installing.</summary>
         public void RefreshUpdate()
         {
             var updater = Updater.Shared;
             var show = updater.Release != null && (updater.State == UpdateState.Available || updater.State == UpdateState.Downloading || updater.State == UpdateState.Ready);
             updateHolder.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            if (!show) return;
-            var p = Theme.P;
-            var row = new DockPanel();
-            if (updater.State != UpdateState.Downloading)
+            if (show)
             {
-                var button = PillButton.OfText(L("Perbarui", "Update"), true);
-                button.VerticalAlignment = VerticalAlignment.Center;
-                button.Margin = new Thickness(10, 0, 0, 0);
-                button.Clicked += async () => await updater.UpdateNow();
-                DockPanel.SetDock(button, Dock.Right);
-                row.Children.Add(button);
+                if (updateHolder.Child == null) updateHolder.Child = new UpdateCard();
+                ((UpdateCard)updateHolder.Child).Update();
             }
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(Theme.Text(L("Versi " + updater.Release.Version + " tersedia", "Version " + updater.Release.Version + " available"), 13, p.Ink, FontWeights.SemiBold));
-            text.Children.Add(Theme.Text(updater.State == UpdateState.Downloading ? L("Mengunduh…", "Downloading…")
-                : updater.Error ?? L("Klik Perbarui; app dibuka ulang sendiri dan VPN tersambung lagi.", "Click Update; the app restarts by itself and the VPN reconnects."), 11.5, p.InkMuted));
-            row.Children.Add(text);
-            updateHolder.Child = Theme.Glass(16, row, new Thickness(14, 10, 10, 10));
+            if (updater.State == UpdateState.Installing) installing.Show(updater.Release?.Version ?? "");
+            else installing.HideOverlay();
         }
 
         public TrafficChart Chart => chart;

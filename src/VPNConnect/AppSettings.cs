@@ -147,28 +147,5 @@ namespace VPNConnect
                 }
             }
         }
-
-        /// <summary>Copies what it can from the vpn-m1 CLI script and reports what it took.</summary>
-        public string ImportCli(string text, out bool ok)
-        {
-            var cfg = CliImport.Parse(text);
-            var taken = new List<string>();
-            Action<string, string, Action<string>> take = (value, label, set) =>
-            {
-                if (string.IsNullOrEmpty(value)) return;
-                set(value);
-                taken.Add(label);
-            };
-            take(cfg.Host, L("server", "server"), v => Host = v);
-            take(cfg.Port, "port", v => Port = v);
-            take(ConfigBuilder.Protocols.Contains(cfg.Proto) ? cfg.Proto : "", L("protokol", "protocol"), v => Proto = v);
-            take(cfg.Username, L("nama pengguna", "username"), v => Username = v);
-            take(cfg.Password, L("kata sandi", "password"), v => Password = v);
-            take(cfg.TotpSeed, "seed TOTP", v => TotpSeed = v);
-            ok = taken.Count > 0;
-            if (!ok) return L("Skrip itu tidak berisi pengaturan VPN yang dikenali.", "That script has no VPN settings this app recognizes.");
-            Save();
-            return L("Tersalin: ", "Copied: ") + string.Join(", ", taken.ToArray()) + ".";
-        }
     }
 }

@@ -34,7 +34,7 @@ namespace VPNConnect.Ui
             Unloaded += (s, e) => timer.Stop();
         }
 
-        static BitmapSource[] Frames
+        internal static BitmapSource[] Frames
         {
             get
             {

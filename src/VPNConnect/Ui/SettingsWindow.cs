@@ -22,7 +22,7 @@ namespace VPNConnect.Ui
         ScrollViewer scroller;
         StackPanel setupHolder;
         TextBox logBox;
-        TextBlock codeText, importFeedback;
+        TextBlock codeText;
         FrameworkElement logSection;
         readonly DispatcherTimer saveSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         readonly DispatcherTimer ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -79,7 +79,6 @@ namespace VPNConnect.Ui
             stack.Children.Add(Section(L("Bahasa", "Language"), LanguageSection()));
             stack.Children.Add(Section("Server", ServerSection()));
             stack.Children.Add(Section(L("Akun", "Account"), AccountSection()));
-            stack.Children.Add(Section(L("Impor dari CLI vpn-m1", "Import from the vpn-m1 CLI"), ImportSection()));
             stack.Children.Add(Section(L("Perilaku", "Behavior"), BehaviorSection()));
             stack.Children.Add(Section(L("Tampilan", "Appearance"), AppearanceSection()));
             stack.Children.Add(Section(L("Pembaruan", "Updates"), UpdateSection()));
@@ -322,40 +321,6 @@ namespace VPNConnect.Ui
             }
         }
 
-        UIElement ImportSection()
-        {
-            var p = Theme.P;
-            var s = new StackPanel();
-            s.Children.Add(Spaced(Theme.Text(L("Kalau kamu punya skrip auto-connect-vpn.sh dari CLI vpn-m1, server, akun, dan seed TOTP bisa disalin langsung dari situ.",
-                                               "If you have the auto-connect-vpn.sh script from the vpn-m1 CLI, its server, account, and TOTP seed can be copied straight from it."), 13, p.InkMuted), 8));
-            var button = PillButton.OfText(L("Pilih skrip dan impor", "Choose script and import"));
-            button.HorizontalAlignment = HorizontalAlignment.Left;
-            button.Margin = new Thickness(0, 10, 0, 8);
-            importFeedback = Theme.Text("", 13, p.Ink);
-            importFeedback.Margin = new Thickness(0, 0, 0, 8);
-            importFeedback.Visibility = Visibility.Collapsed;
-            button.Clicked += () =>
-            {
-                var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L("Skrip shell", "Shell script") + " (*.sh)|*.sh|" + L("Semua berkas", "All files") + " (*.*)|*.*" };
-                if (dialog.ShowDialog(this) != true) return;
-                bool ok;
-                string message;
-                try { message = Settings.ImportCli(File.ReadAllText(dialog.FileName), out ok); }
-                catch (Exception e)
-                {
-                    ok = false;
-                    message = e.Message;
-                }
-                Build();
-                importFeedback.Text = message;
-                importFeedback.Visibility = Visibility.Visible;
-                importFeedback.Foreground = Theme.Brush(ok ? Theme.P.Ink : Theme.P.Danger);
-            };
-            s.Children.Add(button);
-            s.Children.Add(importFeedback);
-            return s;
-        }
-
         UIElement BehaviorSection()
         {
             var s = new StackPanel();
@@ -441,7 +406,11 @@ namespace VPNConnect.Ui
                 case UpdateState.Checking: status = L("Mengecek…", "Checking…"); break;
                 case UpdateState.UpToDate: status = L("Sudah versi terbaru", "You have the latest version"); break;
                 case UpdateState.Available: status = L("Versi " + updater.Release.Version + " tersedia", "Version " + updater.Release.Version + " available"); break;
-                case UpdateState.Downloading: status = L("Mengunduh versi " + updater.Release.Version + "…", "Downloading version " + updater.Release.Version + "…"); break;
+                case UpdateState.Downloading:
+                    var percent = updater.Progress.HasValue ? " " + (int)Math.Round(updater.Progress.Value * 100) + "%" : "";
+                    status = updater.Verifying ? L("Memeriksa keamanan versi " + updater.Release.Version + "…", "Checking version " + updater.Release.Version + "…")
+                                               : L("Mengunduh versi " + updater.Release.Version + "…" + percent, "Downloading version " + updater.Release.Version + "…" + percent);
+                    break;
                 case UpdateState.Ready: status = L("Versi " + updater.Release.Version + " siap dipasang", "Version " + updater.Release.Version + " is ready to install"); break;
                 case UpdateState.Installing: status = L("Memasang…", "Installing…"); break;
                 case UpdateState.Failed: status = updater.Error; break;

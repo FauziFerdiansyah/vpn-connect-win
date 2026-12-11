@@ -31,9 +31,26 @@ namespace VPNConnect
         public ReleaseInfo Release { get; private set; }
         public string Error { get; private set; }
         public event Action Changed;
+        /// <summary>Download progress 0..1, or null while the size is unknown or the step has no measurable progress.</summary>
+        public double? Progress { get; private set; }
+        public long ReceivedBytes { get; private set; }
+        public long TotalBytes { get; private set; }
+        public bool Verifying { get; private set; }
         /// <summary>Used by the --update-test self-test to pretend to be an older version.</summary>
         public string VersionOverride;
         string staged;
+
+        /// <summary>Puts the updater in a fixed state so the snapshot harness can render the update card.</summary>
+        internal void SimulateForSnapshot(UpdateState state, ReleaseInfo release, double? progress, long received, long total, bool verifying = false)
+        {
+            Release = release;
+            Progress = progress;
+            ReceivedBytes = received;
+            TotalBytes = total;
+            Verifying = verifying;
+            State = state;
+            Error = null;
+        }
 
         public string CurrentVersion
         {
@@ -119,6 +136,10 @@ namespace VPNConnect
                 Set(UpdateState.Failed, L("Rilis tidak punya hash SHA-256, jadi tidak dipasang otomatis.", "The release has no SHA-256 hash, so it is not installed automatically."));
                 return;
             }
+            Progress = 0;
+            ReceivedBytes = 0;
+            TotalBytes = 0;
+            Verifying = false;
             Set(UpdateState.Downloading);
             var dir = Path.Combine(Path.GetTempPath(), "VPNConnect-update");
             var path = Path.Combine(dir, Path.GetFileName(release.AssetName));
@@ -126,7 +147,25 @@ namespace VPNConnect
             {
                 Directory.CreateDirectory(dir);
                 if (File.Exists(path)) File.Delete(path);
-                using (var client = Client()) await client.DownloadFileTaskAsync(release.AssetUrl, path);
+                using (var client = Client())
+                {
+                    var lastReport = DateTime.MinValue;
+                    client.DownloadProgressChanged += (s, e) =>
+                    {
+                        ReceivedBytes = e.BytesReceived;
+                        TotalBytes = e.TotalBytesToReceive;
+                        Progress = e.TotalBytesToReceive > 0 ? Math.Min(1.0, (double)e.BytesReceived / e.TotalBytesToReceive) : (double?)null;
+                        // About ten updates a second is plenty for the progress bar.
+                        if ((DateTime.UtcNow - lastReport).TotalMilliseconds < 100 && e.BytesReceived < e.TotalBytesToReceive) return;
+                        lastReport = DateTime.UtcNow;
+                        Changed?.Invoke();
+                    };
+                    await client.DownloadFileTaskAsync(release.AssetUrl, path);
+                }
+                Progress = null;
+                Verifying = true;
+                Changed?.Invoke();
+                await Task.Delay(400);
                 string hash;
                 using (var file = File.OpenRead(path))
                 using (var sha = SHA256.Create())
