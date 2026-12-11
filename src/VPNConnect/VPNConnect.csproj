@@ -9,7 +9,7 @@
     <RootNamespace>VPNConnect</RootNamespace>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.7</Version>
+    <Version>1.0.8</Version>
     <Product>VPN Connect</Product>
     <Company>Fauzi Ferdiansyah</Company>
     <Copyright>Fauzi Ferdiansyah</Copyright>

@@ -1,9 +1,8 @@
 VPN Connect untuk Windows.
 
 ## What's new / Yang baru
-- What changed after an update now opens as a popup in your language / Perubahan setelah pembaruan kini tampil sebagai popup dalam bahasa kamu
-- Search and clear the app log / Cari dan bersihkan log aplikasi
-- Simpler backup passphrase: one field with a show button / Kata sandi cadangan lebih simpel: satu kolom dengan tombol lihat
+- Backup popup now matches the update popup / Popup cadangan kini sama dengan popup pembaruan
+- Icons instead of text symbols / Ikon menggantikan simbol teks
 
 ## Kebutuhan
 - Windows 8, 8.1, 10, atau 11 (64-bit, 32-bit, atau ARM64).
