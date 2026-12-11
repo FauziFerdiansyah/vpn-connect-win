@@ -57,16 +57,28 @@ jobs:
           Get-ItemProperty HKLM:\SOFTWARE\OpenVPN | Select-Object exe_path
 
       - name: Probe through the OpenVPN interactive service
+        timeout-minutes: 5
         run: |
-          $p = Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--probe', "$pwd\tests\probe\probe.ovpn", '--report', "$pwd\probe-service.txt" -Wait -PassThru
-          Get-Content probe-service.txt
+          # Wait for the app itself only; Start-Process -Wait would also wait for any openvpn.exe it left behind.
+          $p = Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--probe', "$pwd\tests\probe\probe.ovpn", '--report', "$pwd\probe-service.txt" -PassThru
+          $done = $p.WaitForExit(150000)
+          if (Test-Path probe-service.txt) { Get-Content probe-service.txt }
+          Get-Process openvpn -ErrorAction SilentlyContinue | Format-Table Id, StartTime
+          if (-not $done) { "probe did not exit"; Stop-Process -Id $p.Id -Force; exit 1 }
           if ($p.ExitCode -ne 0) { exit 1 }
+          Get-Process openvpn -ErrorAction SilentlyContinue | Stop-Process -Force
 
       - name: Probe with openvpn.exe started directly
+        timeout-minutes: 5
         run: |
-          $p = Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--probe', "$pwd\tests\probe\probe.ovpn", '--report', "$pwd\probe-direct.txt", '--direct' -Wait -PassThru
-          Get-Content probe-direct.txt
+          # Wait for the app itself only; Start-Process -Wait would also wait for any openvpn.exe it left behind.
+          $p = Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--probe', "$pwd\tests\probe\probe.ovpn", '--report', "$pwd\probe-direct.txt", '--direct' -PassThru
+          $done = $p.WaitForExit(150000)
+          if (Test-Path probe-direct.txt) { Get-Content probe-direct.txt }
+          Get-Process openvpn -ErrorAction SilentlyContinue | Format-Table Id, StartTime
+          if (-not $done) { "probe did not exit"; Stop-Process -Id $p.Id -Force; exit 1 }
           if ($p.ExitCode -ne 0) { exit 1 }
+          Get-Process openvpn -ErrorAction SilentlyContinue | Stop-Process -Force
 
       - name: Uninstall
         run: |
