@@ -68,6 +68,18 @@ jobs:
           if ($p.ExitCode -ne 0) { exit 1 }
           Get-Process openvpn -ErrorAction SilentlyContinue | Stop-Process -Force
 
+      - name: Probe through the service without process events (as on a locked-down PC)
+        timeout-minutes: 5
+        run: |
+          # Wait for the app itself only; Start-Process -Wait would also wait for any openvpn.exe it left behind.
+          $p = Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--probe', "$pwd\tests\probe\probe.ovpn", '--report', "$pwd\probe-noevents.txt", '--no-exit-events' -PassThru
+          $done = $p.WaitForExit(150000)
+          if (Test-Path probe-noevents.txt) { Get-Content probe-noevents.txt }
+          Get-Process openvpn -ErrorAction SilentlyContinue | Format-Table Id, StartTime
+          if (-not $done) { "probe did not exit"; Stop-Process -Id $p.Id -Force; exit 1 }
+          if ($p.ExitCode -ne 0) { exit 1 }
+          Get-Process openvpn -ErrorAction SilentlyContinue | Stop-Process -Force
+
       - name: Probe with openvpn.exe started directly
         timeout-minutes: 5
         run: |

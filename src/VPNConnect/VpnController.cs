@@ -49,6 +49,8 @@ namespace VPNConnect
         /// <summary>Every management line, for the --probe report.</summary>
         public event Action<string> Raw;
         public bool ForceDirect;
+        /// <summary>Probe only: behave as if Windows refused to let the app watch the OpenVPN process.</summary>
+        public bool SimulateNoExitEvents;
 
         AppSettings Settings => AppSettings.Current;
         Dispatcher dispatcher;
@@ -169,6 +171,26 @@ namespace VPNConnect
 
         async void StartOpenVpn(int gen)
         {
+            try
+            {
+                await StartOpenVpnCore(gen);
+            }
+            catch (Exception e)
+            {
+                AddLog("[app] " + e);
+                if (HasProcess && gen == generation)
+                {
+                    KillProcess();
+                    StopLaunched(launch);
+                    launch = null;
+                    process = null;
+                }
+                Fail(L("Menyambung gagal karena kesalahan tak terduga: ", "Connecting failed with an unexpected error: ") + e.Message, gen);
+            }
+        }
+
+        async Task StartOpenVpnCore(int gen)
+        {
             TerminateStale();
             if (gen != generation || !wantsUp) return;
             var exe = Settings.OpenVpnPath;
@@ -249,13 +271,23 @@ namespace VPNConnect
             {
                 if (gen != generation || mgmt != client) return;
                 lastFatal = lastFatal ?? L("Sambungan ke manajemen OpenVPN terputus.", "Lost the connection to OpenVPN's management interface.");
-                if (process == null) ProcessExited(-1, gen);
+                if (!exitWatched)
+                {
+                    // Without process events we cannot tell an exit from a lost connection; make sure it is gone.
+                    try { process?.Kill(); } catch (Exception) { }
+                    ProcessExited(-1, gen);
+                }
             };
             client.Connect(port, password, DateTime.UtcNow.AddSeconds(15));
         }
 
+        /// <summary>True when the Exited event works for this process. OpenVPN started by the interactive service may
+        /// refuse the access that needs; then the service pipe and the management socket closing tell us it ended.</summary>
+        bool exitWatched;
+
         void AttachProcess(LaunchResult result, int gen)
         {
+            exitWatched = false;
             process = result.Direct;
             if (process == null)
             {
@@ -264,15 +296,43 @@ namespace VPNConnect
             if (process != null)
             {
                 var watched = process;
-                watched.EnableRaisingEvents = true;
-                watched.Exited += (s, e) => dispatcher.BeginInvoke(new Action(() =>
+                try
                 {
-                    int code;
-                    try { code = watched.ExitCode; } catch (Exception) { code = -1; }
-                    ProcessExited(code, gen);
-                }));
+                    if (SimulateNoExitEvents) throw new System.ComponentModel.Win32Exception(5);
+                    watched.Exited += (s, e) => dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        int code;
+                        try { code = watched.ExitCode; } catch (Exception) { code = -1; }
+                        ProcessExited(code, gen);
+                    }));
+                    watched.EnableRaisingEvents = true;
+                    exitWatched = true;
+                }
+                catch (Exception)
+                {
+                    AddLog("[app] " + L("Proses OpenVPN tidak bisa diawasi langsung, memakai sinyal dari layanan OpenVPN", "Cannot watch the OpenVPN process directly, using signals from the OpenVPN service"));
+                }
             }
             if (result.ServicePipe != null) WatchServicePipe(result, gen);
+            if (!exitWatched && result.ServicePipe == null) PollForExit(result.Pid, gen);
+        }
+
+        /// <summary>Last resort when neither the Exited event nor the service pipe can tell us OpenVPN ended.</summary>
+        async void PollForExit(int pid, int gen)
+        {
+            while (gen == generation && HasProcess)
+            {
+                await Task.Delay(1000);
+                bool alive;
+                try { alive = !Process.GetProcessById(pid).HasExited; }
+                catch (ArgumentException) { alive = false; }
+                catch (Exception) { alive = true; }
+                if (!alive)
+                {
+                    ProcessExited(-1, gen);
+                    return;
+                }
+            }
         }
 
         async void WatchServicePipe(LaunchResult result, int gen)
@@ -292,7 +352,7 @@ namespace VPNConnect
                 }
             }
             catch (Exception) { }
-            if (gen == generation && process == null && launch == result) ProcessExited(-1, gen);
+            if (gen == generation && !exitWatched && launch == result) ProcessExited(-1, gen);
         }
 
         void Handle(string line, int gen)
@@ -525,6 +585,12 @@ namespace VPNConnect
             {
                 p.Kill();
                 Note(L("OpenVPN tidak berhenti sendiri, prosesnya dihentikan paksa", "OpenVPN did not stop on its own, its process was killed"));
+                // Without an Exited event, finish the stop here instead of waiting for one that never comes.
+                if (!exitWatched)
+                {
+                    var gen = generation;
+                    After(1.5, () => ProcessExited(-1, gen));
+                }
                 return true;
             }
             catch (Exception) { return false; }

@@ -173,7 +173,7 @@ namespace VPNConnect
             return code;
         }
 
-        public static int Probe(string profile, string reportPath, bool direct)
+        public static int Probe(string profile, string reportPath, bool direct, bool noExitEvents = false)
         {
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var report = new List<string>();
@@ -198,8 +198,9 @@ namespace VPNConnect
                 settings.AutoReconnect = true;
                 var vpn = VpnController.Shared;
                 vpn.ForceDirect = direct;
+                vpn.SimulateNoExitEvents = noExitEvents;
                 vpn.Start();
-                write("openvpn: " + (settings.OpenVpnPath ?? "not found") + ", elevated: " + OpenVpnLauncher.IsElevated + ", direct: " + direct);
+                write("openvpn: " + (settings.OpenVpnPath ?? "not found") + ", elevated: " + OpenVpnLauncher.IsElevated + ", direct: " + direct + ", no exit events: " + noExitEvents);
                 vpn.Logged += line => write("log: " + line.Text);
                 vpn.Raw += line => { if (!line.StartsWith(">LOG:")) write("mgmt: " + line); };
                 var stopping = false;

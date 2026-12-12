@@ -237,6 +237,15 @@ namespace VPNConnect.Ui
             saveSoon.Start();
         }
 
+        TextBlock profileNote;
+
+        void ShowProfileNote(string text)
+        {
+            if (profileNote == null) return;
+            profileNote.Text = text;
+            profileNote.Visibility = Visibility.Visible;
+        }
+
         UIElement LanguageSection()
         {
             var options = new[]
@@ -286,10 +295,32 @@ namespace VPNConnect.Ui
                 var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L("Profil OpenVPN", "OpenVPN profile") + " (*.ovpn;*.conf)|*.ovpn;*.conf|" + L("Semua berkas", "All files") + " (*.*)|*.*" };
                 if (dialog.ShowDialog(this) != true) return;
                 Settings.ProfilePath = dialog.FileName;
+                // The profile knows its server: fill the address, port, and protocol from its first "remote".
+                string filled = null;
+                try
+                {
+                    var info = ProfileInfo.Parse(File.ReadAllText(dialog.FileName));
+                    if (info.Host.Length > 0)
+                    {
+                        Settings.Host = info.Host;
+                        Settings.Port = info.Port;
+                        Settings.Proto = info.Proto;
+                        filled = L("Server " + info.Host + ", port " + info.Port + ", dan protokol " + (info.Proto == "udp" ? "UDP" : "TCP") + " diisi dari profil.",
+                                   "Server " + info.Host + ", port " + info.Port + ", and protocol " + (info.Proto == "udp" ? "UDP" : "TCP") + " filled in from the profile.");
+                    }
+                }
+                catch (Exception) { }
                 Settings.Save();
                 Build();
+                if (filled != null) ShowProfileNote(filled);
             };
-            s.Children.Add(Field(L("Profil .ovpn", ".ovpn profile"), profile));
+            profileNote = Theme.Text("", 12, p.AccentStrong, FontWeights.Medium);
+            profileNote.Visibility = Visibility.Collapsed;
+            var profileBox = new StackPanel();
+            profileBox.Children.Add(profile);
+            profileNote.Margin = new Thickness(0, 6, 0, 0);
+            profileBox.Children.Add(profileNote);
+            s.Children.Add(Field(L("Profil .ovpn", ".ovpn profile"), profileBox, L("Server, port, dan protokol diisi otomatis dari profil.", "Server, port, and protocol are filled in from the profile.")));
 
             var exe = Settings.OpenVpnPath;
             var status = Theme.Text(exe ?? L("Belum terpasang. Jalankan ulang installer VPN Connect.", "Not installed. Run the VPN Connect installer again."), 13, exe == null ? p.Danger : p.InkMuted);

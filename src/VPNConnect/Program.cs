@@ -19,7 +19,7 @@ namespace VPNConnect
             var updateFrom = Arg(args, "--update-test");
             if (updateFrom != null) return SelfTest.UpdateTest(updateFrom, Arg(args, "--report") ?? "update.txt");
             var probe = Arg(args, "--probe");
-            if (probe != null) return SelfTest.Probe(probe, Arg(args, "--report") ?? "probe.txt", args.Contains("--direct"));
+            if (probe != null) return SelfTest.Probe(probe, Arg(args, "--report") ?? "probe.txt", args.Contains("--direct"), args.Contains("--no-exit-events"));
 
             if (args.Contains("--quit")) return QuitRunning();
 

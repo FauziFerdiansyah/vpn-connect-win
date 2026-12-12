@@ -220,6 +220,26 @@ public class CoreTests
     }
 
     [Fact]
+    public void ReadsServerFromProfile()
+    {
+        var a = ProfileInfo.Parse("client\r\ndev tun\r\n# remote commented.example 1\r\nremote vpn.example.com 9443 tcp\r\nremote backup.example 1194 udp\r\n");
+        Assert.Equal("vpn.example.com", a.Host);
+        Assert.Equal("9443", a.Port);
+        Assert.Equal("tcp-client", a.Proto);
+        var b = ProfileInfo.Parse("proto tcp-client\nport 443\nremote 203.0.113.9\n");
+        Assert.Equal("203.0.113.9", b.Host);
+        Assert.Equal("443", b.Port);
+        Assert.Equal("tcp-client", b.Proto);
+        var c = ProfileInfo.Parse("<connection>\nremote 10.0.0.1 1195 udp6\n</connection>\n");
+        Assert.Equal("10.0.0.1", c.Host);
+        Assert.Equal("udp", c.Proto);
+        var d = ProfileInfo.Parse("client\n");
+        Assert.Equal("", d.Host);
+        Assert.Equal("1194", d.Port);
+        Assert.Equal("udp", d.Proto);
+    }
+
+    [Fact]
     public void ParsesReleaseManifest()
     {
         var json = "{\"version\":\"1.0.9\",\"asset\":\"VPN-Connect-Setup-1.0.9.exe\",\"url\":\"https://github.com/FauziFerdiansyah/vpn-connect-win/releases/download/v1.0.9/VPN-Connect-Setup-1.0.9.exe\",\"sha256\":\"BFE7714B56277BBC7695E47F7ACFC73C7B8B1F5144886E6CE106F22568085C4A\",\"notes\":\"- a / b\",\"page\":\"https://github.com/FauziFerdiansyah/vpn-connect-win/releases/tag/v1.0.9\"}";
