@@ -1,9 +1,10 @@
 VPN Connect untuk Windows.
 
 ## What's new / Yang baru
-- Animated backup import and export with a success check / Animasi saat impor dan ekspor cadangan, dengan tanda berhasil
-- Icons next to every Settings section and on buttons / Ikon di setiap bagian Pengaturan dan di tombol
-- Update checks no longer hit GitHub's rate limit / Pengecekan pembaruan tidak lagi terkena batas GitHub
+- Choosing an .ovpn profile fills in the server, port, and protocol / Memilih profil .ovpn langsung mengisi server, port, dan protokol
+- Fixed connecting stuck on Preparing on some Windows PCs / Memperbaiki koneksi yang tertahan di Preparing di sebagian PC Windows
+- Fixed disconnecting stuck after OpenVPN was stopped / Memperbaiki pemutusan yang tertahan setelah OpenVPN dihentikan
+- More reliable login handshake with OpenVPN / Proses login ke OpenVPN lebih andal
 
 ## Kebutuhan
 - Windows 8, 8.1, 10, atau 11 (64-bit, 32-bit, atau ARM64).

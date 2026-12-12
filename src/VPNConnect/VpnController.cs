@@ -475,8 +475,8 @@ namespace VPNConnect
 
         void ProcessExited(int status, int gen)
         {
-            pendingPassword = null;
             if (gen != generation || !HasProcess) return;
+            pendingPassword = null;
             mgmt?.Close();
             mgmt = null;
             try { launch?.ServicePipe?.Dispose(); } catch (Exception) { }
