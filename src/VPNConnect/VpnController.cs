@@ -355,10 +355,26 @@ namespace VPNConnect
             if (gen == generation && !exitWatched && launch == result) ProcessExited(-1, gen);
         }
 
+        /// <summary>The SCRV1 password waiting for OpenVPN to confirm the username. Sending both lines back to back
+        /// sometimes lost the password, leaving OpenVPN waiting forever.</summary>
+        string pendingPassword;
+
+        void SendPendingPassword()
+        {
+            var password = pendingPassword;
+            pendingPassword = null;
+            if (password != null) mgmt?.Send("password \"Auth\" " + ManagementEvent.Quote(password));
+        }
+
         void Handle(string line, int gen)
         {
             if (gen != generation || mgmt == null) return;
             Raw?.Invoke(line);
+            if (pendingPassword != null && line.StartsWith("SUCCESS: 'Auth' username entered", StringComparison.Ordinal))
+            {
+                SendPendingPassword();
+                return;
+            }
             var ev = ManagementEvent.Parse(line);
             switch (ev.Kind)
             {
@@ -396,8 +412,10 @@ namespace VPNConnect
                         mgmt.Send("signal SIGTERM");
                         return;
                     }
+                    pendingPassword = Totp.Scrv1Password(Settings.Password, otp);
                     mgmt.Send("username \"Auth\" " + ManagementEvent.Quote(Settings.Username));
-                    mgmt.Send("password \"Auth\" " + ManagementEvent.Quote(Totp.Scrv1Password(Settings.Password, otp)));
+                    // If the confirmation never shows up, send the password anyway.
+                    After(3, () => { if (gen == generation) SendPendingPassword(); });
                     Milestone?.Invoke("password");
                     break;
                 case EventKind.PasswordFailed:
@@ -457,6 +475,7 @@ namespace VPNConnect
 
         void ProcessExited(int status, int gen)
         {
+            pendingPassword = null;
             if (gen != generation || !HasProcess) return;
             mgmt?.Close();
             mgmt = null;
