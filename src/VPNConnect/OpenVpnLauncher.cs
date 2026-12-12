@@ -103,7 +103,9 @@ namespace VPNConnect
             var buffer = new byte[4096];
             var collected = new MemoryStream();
             var read = pipe.ReadAsync(buffer, 0, buffer.Length);
-            if (await Task.WhenAny(read, Task.Delay(timeout)) != read) throw new TimeoutException("OpenVPN service did not answer");
+            // Task.Delay accepts at most about 24.8 days; anything longer means "no time limit".
+            var limit = timeout.TotalMilliseconds >= int.MaxValue ? System.Threading.Timeout.InfiniteTimeSpan : timeout;
+            if (await Task.WhenAny(read, Task.Delay(limit)) != read) throw new TimeoutException("OpenVPN service did not answer");
             var n = await read;
             if (n == 0) return "";
             collected.Write(buffer, 0, n);

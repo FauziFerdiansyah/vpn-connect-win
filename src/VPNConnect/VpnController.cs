@@ -341,7 +341,7 @@ namespace VPNConnect
             {
                 while (true)
                 {
-                    var message = await OpenVpnLauncher.ReadMessage(result.ServicePipe, TimeSpan.FromDays(365));
+                    var message = await OpenVpnLauncher.ReadMessage(result.ServicePipe, System.Threading.Timeout.InfiniteTimeSpan);
                     if (message.Length == 0) break;
                     int pid;
                     string error;
