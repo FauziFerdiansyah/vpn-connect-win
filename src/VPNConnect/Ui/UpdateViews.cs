@@ -299,40 +299,22 @@ namespace VPNConnect.Ui
 
             var frame = new Grid { Margin = new Thickness(12) };
             frame.Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.35 };
-            var backdrop = new Backdrop();
-            backdrop.Set(1, false, false);
-            frame.Children.Add(backdrop);
-            var stack = new StackPanel { Margin = new Thickness(24) };
-            TextElement.SetFontFamily(stack, Theme.Font);
-            var snail = new TurboSnail(96) { HorizontalAlignment = HorizontalAlignment.Center, Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 24, ShadowDepth = 0, Opacity = 0.4 } };
-            stack.Children.Add(snail);
-            var title = Theme.Text(L("Berhasil diperbarui", "Update complete"), 20, p.Ink, FontWeights.Bold);
-            title.HorizontalAlignment = HorizontalAlignment.Center;
-            title.Margin = new Thickness(0, 12, 0, 2);
-            stack.Children.Add(title);
-            var ver = Theme.Text(L("Versi ", "Version ") + version, 13, p.InkMuted, FontWeights.Medium);
-            ver.HorizontalAlignment = HorizontalAlignment.Center;
-            stack.Children.Add(ver);
             var inner = new StackPanel();
             inner.Children.Add(Theme.Text(L("Yang baru", "What's new"), 11.5, p.InkMuted, FontWeights.SemiBold));
             inner.Children.Add(list);
             listCard = Theme.Glass(16, inner, new Thickness(14));
-            listCard.Margin = new Thickness(0, 14, 0, 0);
             listCard.Visibility = Visibility.Collapsed;
-            stack.Children.Add(listCard);
-            waiting.HorizontalAlignment = HorizontalAlignment.Center;
-            stack.Children.Add(waiting);
-            var note = Theme.Text(L("Pengaturan dan akun kamu tetap seperti sebelumnya.", "Your settings and account are unchanged."), 11.5, p.InkMuted);
-            note.TextAlignment = TextAlignment.Center;
-            note.Margin = new Thickness(0, 12, 0, 12);
-            stack.Children.Add(note);
-            var ok = PillButton.OfText(L("Oke", "OK"), true);
-            ok.HorizontalAlignment = HorizontalAlignment.Center;
-            ok.Padding = new Thickness(28, 6, 28, 6);
-            ok.Clicked += Close;
-            stack.Children.Add(ok);
-            frame.Children.Add(stack);
-            frame.SizeChanged += (s, e) => frame.Clip = new RectangleGeometry(new Rect(0, 0, frame.ActualWidth, frame.ActualHeight), 22, 22);
+            var body = new Grid();
+            body.Children.Add(listCard);
+            waiting.HorizontalAlignment = HorizontalAlignment.Left;
+            body.Children.Add(waiting);
+            frame.Children.Add(new PopupCard(
+                L("Versi " + version, "Version " + version), "sparkle",
+                L("Berhasil diperbarui", "Update complete"),
+                L("Pengaturan dan akun kamu tetap seperti sebelumnya.", "Your settings and account are unchanged."),
+                body,
+                new PopupCard.Action { Title = L("Lanjutkan", "Continue"), Act = Close },
+                Close));
             Content = frame;
             MouseLeftButtonDown += (s, e) => { try { DragMove(); } catch (InvalidOperationException) { } };
             PreviewKeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape || e.Key == System.Windows.Input.Key.Enter) Close(); };
@@ -351,9 +333,11 @@ namespace VPNConnect.Ui
             foreach (var line in highlights)
             {
                 var item = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-                var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = Theme.Brush(p.AccentStrong), Margin = new Thickness(0, 6, 8, 0), VerticalAlignment = VerticalAlignment.Top };
-                DockPanel.SetDock(dot, Dock.Left);
-                item.Children.Add(dot);
+                var check = Glyphs.Icon("checkcircle", p.AccentStrong, 13);
+                check.Margin = new Thickness(0, 2, 8, 0);
+                check.VerticalAlignment = VerticalAlignment.Top;
+                DockPanel.SetDock(check, Dock.Left);
+                item.Children.Add(check);
                 item.Children.Add(Theme.Text(Updates.Localized(line, !S.English), 13, p.Ink));
                 list.Children.Add(item);
             }
@@ -389,7 +373,7 @@ namespace VPNConnect.Ui
     /// <summary>Covers the panel between "Install" and the restart.</summary>
     sealed class InstallingOverlay : Grid
     {
-        readonly TextBlock title;
+        readonly Grid holder = new Grid();
         readonly ScaleTransform pop = new ScaleTransform(0.6, 0.6);
 
         public InstallingOverlay()
@@ -397,34 +381,40 @@ namespace VPNConnect.Ui
             var p = Theme.P;
             Background = Theme.Brush(Color.FromArgb(0xB8, p.BgTop.R, p.BgTop.G, p.BgTop.B));
             Visibility = Visibility.Collapsed;
-            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24) };
-            var snail = new TurboSnail(110) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = pop, Effect = new DropShadowEffect { Color = p.Accent, BlurRadius = 30, ShadowDepth = 0, Opacity = 0.45 } };
-            stack.Children.Add(snail);
-            var heading = Theme.Text(L("Memasang pembaruan terbaru", "Installing the latest update"), 19, p.Ink, FontWeights.Bold);
-            heading.HorizontalAlignment = HorizontalAlignment.Center;
-            heading.Margin = new Thickness(0, 14, 0, 2);
-            stack.Children.Add(heading);
-            title = Theme.Text("", 13, p.InkMuted, FontWeights.Medium);
-            title.HorizontalAlignment = HorizontalAlignment.Center;
-            title.Margin = new Thickness(0, 0, 0, 12);
-            stack.Children.Add(title);
-            var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-            bar.Children.Add(new Spinner(16) { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-            var installTrack = new SnailTrack(0) { Width = 200, VerticalAlignment = VerticalAlignment.Center };
+            holder.RenderTransformOrigin = new Point(0.5, 0.5);
+            holder.RenderTransform = pop;
+            Children.Add(holder);
+        }
+
+        void Build(string version)
+        {
+            var p = Theme.P;
+            var content = new StackPanel();
+            var installTrack = new SnailTrack(30) { Margin = new Thickness(0, 4, 0, 10) };
             installTrack.Set(null);
-            bar.Children.Add(installTrack);
-            stack.Children.Add(bar);
-            var caption = Theme.Text(L("Windows meminta izin sekali, lalu app dibuka ulang otomatis dan VPN tersambung lagi.", "Windows asks for permission once, then the app restarts by itself and the VPN reconnects."), 12.5, p.InkMuted);
-            caption.TextAlignment = TextAlignment.Center;
-            caption.Margin = new Thickness(0, 12, 0, 0);
-            caption.MaxWidth = 260;
-            stack.Children.Add(caption);
-            Children.Add(stack);
+            content.Children.Add(installTrack);
+            var bar = new StackPanel { Orientation = Orientation.Horizontal };
+            bar.Children.Add(new Spinner(14) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+            bar.Children.Add(Theme.Text(L("Mengganti app", "Replacing the app"), 12.5, p.InkMuted, FontWeights.Medium));
+            content.Children.Add(bar);
+            var card = new PopupCard(
+                L("Versi " + version, "Version " + version), "download",
+                L("Memasang pembaruan terbaru", "Installing the latest update"),
+                L("Windows meminta izin sekali, lalu app dibuka ulang otomatis dan VPN tersambung lagi.", "Windows asks for permission once, then the app restarts by itself and the VPN reconnects."),
+                content, null, null)
+            {
+                Width = 320,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.35 },
+            };
+            holder.Children.Clear();
+            holder.Children.Add(card);
         }
 
         public void Show(string version)
         {
-            title.Text = L("Versi " + version, "Version " + version);
+            Build(version);
             if (Visibility == Visibility.Visible) return;
             Visibility = Visibility.Visible;
             if (Theme.ReduceMotion || !IsLoaded)

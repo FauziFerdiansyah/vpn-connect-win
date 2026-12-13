@@ -84,6 +84,7 @@ namespace VPNConnect.Ui
             stack.Children.Add(Section(L("Akun", "Account"), AccountSection(), "person"));
             stack.Children.Add(Section(L("Perilaku", "Behavior"), BehaviorSection(), "gear"));
             stack.Children.Add(Section(L("Cadangan", "Backup"), BackupSection(), "drive"));
+            stack.Children.Add(Section(L("Jaringan", "Network"), NetworkSection(), "wifi"));
             stack.Children.Add(Section(L("Tampilan", "Appearance"), AppearanceSection(), "palette"));
             stack.Children.Add(Section(L("Pembaruan", "Updates"), UpdateSection(), "update"));
             logSection = Section("Log", LogSection(), "doc");
@@ -491,6 +492,62 @@ namespace VPNConnect.Ui
                 ShowBackupMessage(L("Cadangan dari " + from + " dipasang.", "Backup from " + from + " restored."), true);
             }
             catch (Exception e) { ShowBackupMessage(L("Cadangan tidak bisa dipasang: ", "Could not restore the backup: ") + e.Message, false); }
+        }
+
+        /// "Restore internet" for when the internet stops working after disconnecting the VPN.
+        UIElement NetworkSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            s.Children.Add(Spaced(Theme.Text(L("Internet tidak jalan setelah VPN diputus?", "No internet after disconnecting the VPN?"), 13, p.Ink, FontWeights.Medium), 8));
+            var help = Theme.Text(L("Tombol ini membersihkan sisa sesi VPN: menghentikan OpenVPN yang masih tertinggal, menghapus rute VPN, memperbarui alamat adapter (hanya yang memakai DHCP), dan membersihkan cache DNS. Windows akan meminta izin admin sekali. Pengaturan VPN kamu tidak diubah.",
+                                    "This cleans up what a VPN session left behind: stops a leftover OpenVPN, removes VPN routes, renews adapter addresses (only where DHCP is used), and flushes the DNS cache. Windows asks for admin approval once. Your VPN settings are not changed."), 12.5, p.InkMuted);
+            help.TextWrapping = TextWrapping.Wrap;
+            s.Children.Add(help);
+
+            var row = new DockPanel { Margin = new Thickness(0, 10, 0, 8) };
+            var repair = PillButton.OfText(L("Pulihkan koneksi", "Restore internet"), true, "refresh");
+            repair.Margin = new Thickness(8, 0, 0, 0);
+            repair.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(repair, Dock.Right);
+            var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(repair);
+            row.Children.Add(status);
+            s.Children.Add(row);
+
+            Action render = () =>
+            {
+                var active = VpnController.Shared.Phase.IsActive();
+                var net = NetworkRepair.Shared;
+                repair.IsEnabled = !active && !net.Working;
+                status.Children.Clear();
+                if (net.Working)
+                {
+                    status.Children.Add(new Spinner(14) { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                    status.Children.Add(Theme.Text(L("Memulihkan koneksi", "Restoring the connection"), 12.5, p.InkMuted));
+                }
+                else if (net.Message != null)
+                {
+                    var icon = net.Ok ? Glyphs.Check(p.AccentStrong, 14) : Glyphs.Icon("warn", p.Danger, 14);
+                    icon.Margin = new Thickness(0, 0, 8, 0);
+                    status.Children.Add(icon);
+                    var text = Theme.Text(net.Message, 12.5, net.Ok ? p.Ink : p.Danger);
+                    text.TextWrapping = TextWrapping.Wrap;
+                    status.Children.Add(text);
+                }
+                else if (active)
+                {
+                    var icon = Glyphs.Icon("info", p.InkMuted, 14);
+                    icon.Margin = new Thickness(0, 0, 8, 0);
+                    status.Children.Add(icon);
+                    status.Children.Add(Theme.Text(L("Putus VPN dulu untuk memakai ini.", "Disconnect the VPN first to use this."), 12.5, p.InkMuted));
+                }
+            };
+            repair.Clicked += async () => await NetworkRepair.Shared.Run();
+            NetworkRepair.Shared.Changed += () => Dispatcher.BeginInvoke(new Action(render));
+            VpnController.Shared.Changed += () => Dispatcher.BeginInvoke(new Action(render));
+            render();
+            return s;
         }
 
         UIElement AppearanceSection()
