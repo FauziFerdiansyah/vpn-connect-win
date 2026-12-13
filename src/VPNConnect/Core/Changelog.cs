@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+
+namespace VPNConnect.Core
+{
+    /// <summary>One release in the changelog: version plus its highlights in both app languages.</summary>
+    sealed class ChangelogEntry
+    {
+        public readonly string Version;
+        public readonly string[] English;
+        public readonly string[] Indonesian;
+
+        public ChangelogEntry(string version, string[] english, string[] indonesian)
+        {
+            Version = version;
+            English = english;
+            Indonesian = indonesian;
+        }
+
+        public string[] Lines(bool english) => english ? English : Indonesian;
+    }
+
+    /// <summary>The app's own release history, embedded so it works offline. Newest first; add an entry at the top on each release.</summary>
+    static class Changelog
+    {
+        public static readonly ChangelogEntry[] Entries =
+        {
+            new ChangelogEntry("1.0.12",
+                new[]
+                {
+                    "A Changelog section at the bottom of Settings opens this history as a popup",
+                },
+                new[]
+                {
+                    "Bagian Catatan perubahan di paling bawah Pengaturan membuka riwayat ini sebagai popup",
+                }),
+            new ChangelogEntry("1.0.11",
+                new[]
+                {
+                    "Backup, update, and post-update popups share one card style",
+                    "Settings > Network > \"Restore internet\" cleans up the connection after a VPN drop",
+                    "The main README is now in English",
+                },
+                new[]
+                {
+                    "Popup cadangan, pembaruan, dan selesai diperbarui memakai satu gaya kartu",
+                    "Pengaturan > Jaringan > \"Pulihkan koneksi\" membersihkan koneksi setelah VPN terputus",
+                    "README utama sekarang bahasa Inggris",
+                }),
+            new ChangelogEntry("1.0.10",
+                new[]
+                {
+                    "Choosing an .ovpn profile fills the server, port, and protocol automatically",
+                    "Fixed the app getting stuck in \"Preparing\" or \"Disconnecting\" on some PCs",
+                },
+                new[]
+                {
+                    "Memilih profil .ovpn mengisi server, port, dan protokol otomatis",
+                    "Memperbaiki app yang tertahan di \"Menyiapkan\" atau \"Memutuskan\" di sebagian PC",
+                }),
+            new ChangelogEntry("1.0.9",
+                new[]
+                {
+                    "Section titles and buttons have icons; no more text symbols or trailing dots",
+                    "The update check now reads latest.json from the release, so it no longer hits GitHub's rate limit",
+                    "Backup popup matches the update popup and animates while working",
+                },
+                new[]
+                {
+                    "Judul bagian dan tombol punya ikon; tidak ada lagi simbol teks atau titik-titik",
+                    "Pengecekan update kini membaca latest.json dari rilis, jadi tidak kena batas GitHub",
+                    "Popup cadangan menyamai popup update dan beranimasi saat bekerja",
+                }),
+            new ChangelogEntry("1.0.7",
+                new[]
+                {
+                    "The \"Update complete\" popup appears in the middle of the screen after an update",
+                    "Log search: matching lines are counted; the Copy button copies only the results",
+                    "Backup passphrase is a single field with a show button",
+                },
+                new[]
+                {
+                    "Popup \"Berhasil diperbarui\" muncul di tengah layar setelah update",
+                    "Cari di log: baris yang cocok dihitung; tombol Salin hanya menyalin hasilnya",
+                    "Kata sandi cadangan satu kolom dengan tombol tampilkan",
+                }),
+            new ChangelogEntry("1.0.6",
+                new[]
+                {
+                    "Encrypted .vpnc backups: export the whole setup to move PCs, and import it on Mac too",
+                },
+                new[]
+                {
+                    "Cadangan terenkripsi .vpnc: ekspor seluruh pengaturan untuk pindah PC, dan impor juga di Mac",
+                }),
+            new ChangelogEntry("1.0.4",
+                new[]
+                {
+                    "After an update the app shows what changed, in the app's language",
+                },
+                new[]
+                {
+                    "Setelah update app menampilkan yang berubah, dalam bahasa aplikasi",
+                }),
+            new ChangelogEntry("1.0.3",
+                new[]
+                {
+                    "In-app updates: check, download, verify, and install without leaving the app",
+                    "Update progress bar with percentage, verification, and install states",
+                },
+                new[]
+                {
+                    "Pembaruan dari dalam app: cek, unduh, periksa, dan pasang tanpa keluar app",
+                    "Bar progres update dengan persentase, pemeriksaan, dan status pemasangan",
+                }),
+        };
+    }
+}

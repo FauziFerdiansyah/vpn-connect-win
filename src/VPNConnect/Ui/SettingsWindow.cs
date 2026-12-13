@@ -90,6 +90,7 @@ namespace VPNConnect.Ui
             logSection = Section("Log", LogSection(), "doc");
             stack.Children.Add(logSection);
             stack.Children.Add(Section(L("Tutup app", "Close the app"), QuitSection(), "power"));
+            stack.Children.Add(Section(L("Catatan perubahan", "Changelog"), ChangelogSection(), "doc"));
 
             scroller = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             root.Children.Add(scroller);
@@ -796,6 +797,20 @@ namespace VPNConnect.Ui
             DockPanel.SetDock(quit, Dock.Right);
             row.Children.Add(quit);
             row.Children.Add(Theme.Text(L("VPN diputus dan ikon di tray hilang. Menutup jendela ini saja tidak memutus VPN.", "The VPN disconnects and the tray icon goes away. Closing this window alone keeps the VPN up."), 12.5, p.InkMuted));
+            return row;
+        }
+
+        UIElement ChangelogSection()
+        {
+            var p = Theme.P;
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
+            var open = PillButton.OfText(L("Lihat yang berubah", "View what changed"), false, "sparkle");
+            open.VerticalAlignment = VerticalAlignment.Center;
+            open.Margin = new Thickness(12, 0, 0, 0);
+            open.Clicked += () => ChangelogWindow.ShowPopup(Updater.Shared.CurrentVersion);
+            DockPanel.SetDock(open, Dock.Right);
+            row.Children.Add(open);
+            row.Children.Add(Theme.Text(L("Versi " + Updater.Shared.CurrentVersion + ". Riwayat perubahan tiap versi, dalam aplikasi.", "Version " + Updater.Shared.CurrentVersion + ". What changed in each version, inside the app."), 12.5, p.InkMuted));
             return row;
         }
 

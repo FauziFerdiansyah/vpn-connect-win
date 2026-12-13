@@ -430,4 +430,75 @@ namespace VPNConnect.Ui
 
         public void HideOverlay() => Visibility = Visibility.Collapsed;
     }
+
+    /// <summary>The release history, opened from the Changelog section at the bottom of Settings.</summary>
+    sealed class ChangelogWindow : Window
+    {
+        static ChangelogWindow open;
+
+        ChangelogWindow(string version)
+        {
+            var p = Theme.P;
+            Title = L("Catatan perubahan", "Changelog");
+            Width = 400;
+            SizeToContent = SizeToContent.Height;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = System.Windows.Media.Brushes.Transparent;
+            ShowInTaskbar = false;
+            Owner = Application.Current != null ? Application.Current.MainWindow : null;
+            using (var icon = typeof(ChangelogWindow).Assembly.GetManifestResourceStream("app.ico"))
+                Icon = System.Windows.Media.Imaging.BitmapFrame.Create(icon, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+
+            var entries = new StackPanel();
+            foreach (var entry in Changelog.Entries)
+            {
+                entries.Children.Add(Theme.Text("v" + entry.Version, 13, p.Ink, FontWeights.SemiBold));
+                foreach (var line in entry.Lines(S.English))
+                {
+                    var item = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
+                    var check = Glyphs.Icon("checkcircle", p.AccentStrong, 12);
+                    check.Margin = new Thickness(0, 2, 8, 0);
+                    check.VerticalAlignment = VerticalAlignment.Top;
+                    DockPanel.SetDock(check, Dock.Left);
+                    item.Children.Add(check);
+                    item.Children.Add(Theme.Text(line, 12.5, p.Ink));
+                    entries.Children.Add(item);
+                }
+                entries.Children.Add(new Border { Height = 12 });
+            }
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 380, Content = entries };
+            var frame = new Grid { Margin = new Thickness(12) };
+            frame.Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.35 };
+            frame.Children.Add(new PopupCard(
+                L("Versi " + version, "Version " + version), "sparkle",
+                L("Yang baru", "What's new"), null,
+                Theme.Glass(16, scroll, new Thickness(14)),
+                new PopupCard.Action { Title = L("Tutup", "Close"), Act = Close },
+                Close));
+            Content = frame;
+            MouseLeftButtonDown += (s, e) => { try { DragMove(); } catch (InvalidOperationException) { } };
+            PreviewKeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape || e.Key == System.Windows.Input.Key.Enter) Close(); };
+            Closed += (s, e) => open = null;
+            Opacity = AppSettings.Current.Opacity;
+        }
+
+        /// <summary>For the snapshot harness: the popup's content without opening a window.</summary>
+        internal static FrameworkElement ContentForSnapshot(string version)
+        {
+            var window = new ChangelogWindow(version);
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            return content;
+        }
+
+        public static void ShowPopup(string version)
+        {
+            if (open == null) open = new ChangelogWindow(version);
+            open.Show();
+            open.Activate();
+        }
+    }
 }
