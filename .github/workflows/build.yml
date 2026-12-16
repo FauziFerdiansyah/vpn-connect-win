@@ -24,11 +24,11 @@ jobs:
         run: dotnet test tests/VPNConnect.Tests -c Release
 
       - name: Build app
-        run: dotnet build src/VPNConnect -c Release
+        run: dotnet publish src/VPNConnect -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
 
       - name: Render snapshots
         run: |
-          $p = Start-Process src\VPNConnect\bin\Release\net45\VPNConnect.exe -ArgumentList '--snapshot', "$pwd\snapshots" -Wait -PassThru
+          $p = Start-Process src\VPNConnect\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\VPNConnect.exe -ArgumentList '--snapshot', "$pwd\snapshots" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content snapshots\error.txt; exit 1 }
           Get-ChildItem snapshots
 
@@ -96,7 +96,7 @@ jobs:
         timeout-minutes: 6
         run: |
           # Run from the build folder: the setup replaces the copy in Program Files.
-          $p = Start-Process src\VPNConnect\bin\Release\net45\VPNConnect.exe -ArgumentList '--update-test', '1.0.0', '--report', "$pwd\update-test.txt" -PassThru
+          $p = Start-Process src\VPNConnect\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\VPNConnect.exe -ArgumentList '--update-test', '1.0.0', '--report', "$pwd\update-test.txt" -PassThru
           $done = $p.WaitForExit(300000)
           if (Test-Path update-test.txt) { Get-Content update-test.txt }
           if (-not $done) { "update test did not exit"; Stop-Process -Id $p.Id -Force; exit 1 }

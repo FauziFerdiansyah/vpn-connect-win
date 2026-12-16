@@ -424,6 +424,11 @@ namespace VPNConnect.Ui
                 Settings.AutoReconnect = v;
                 Settings.Save();
             }, L("Juga menyambung ulang setelah ganti WiFi atau bangun dari tidur.", "Also reconnects after switching Wi-Fi or waking from sleep.")));
+            s.Children.Add(SwitchRow(L("Minta Windows Hello sebelum menyambung", "Require Windows Hello before connecting"), Settings.LockConnect, v =>
+            {
+                Settings.LockConnect = v;
+                Settings.Save();
+            }, L("Menyambung VPN meminta wajah, sidik jari, atau PIN Windows.", "Connecting the VPN asks for your face, fingerprint, or Windows PIN.")));
             return s;
         }
 

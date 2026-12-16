@@ -1,12 +1,12 @@
 ; VPN Connect for Windows. Build in CI: ISCC /DAppVersion=1.0.0 installer\VPNConnect.iss
 ; Installs the app and, when OpenVPN is missing, the matching official OpenVPN Community package:
-; 2.7.10 on Windows 10 and 11 (x64, ARM64, x86), 2.6.23 on Windows 8 and 8.1 (x64, x86).
+; 2.7.10 on Windows 10 and 11 (x64, ARM64, x86).
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
 #define AppExe "VPNConnect.exe"
-#define Bin "..\src\VPNConnect\bin\Release\net45"
+#define Bin "..\src\VPNConnect\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish"
 
 [Setup]
 AppId={{6B0D8C2E-6E59-4C3B-9C1D-5A7E2F1B9D41}
@@ -26,7 +26,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
-MinVersion=6.2
+MinVersion=10.0
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=force
 RestartApplications=no
@@ -39,7 +39,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#Bin}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Bin}\{#AppExe}.config"; DestDir: "{app}"; Flags: ignoreversion
 Source: "THIRD-PARTY.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "deps\*.msi"; DestDir: "{tmp}"; Flags: dontcopy
 
@@ -59,13 +58,6 @@ Filename: "{app}\{#AppExe}"; Parameters: "--background"; Flags: nowait runasorig
 var
   RestartNeeded: Boolean;
 
-function HasDotNet45: Boolean;
-var
-  Release: Cardinal;
-begin
-  Result := RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', Release) and (Release >= 378389);
-end;
-
 function OpenVpnInstalled: Boolean;
 var
   Path: String;
@@ -78,37 +70,10 @@ begin
 end;
 
 function OpenVpnMsi: String;
-var
-  Version: TWindowsVersion;
 begin
-  GetWindowsVersionEx(Version);
-  if ProcessorArchitecture = paARM64 then
-    Result := 'OpenVPN-2.7.10-I001-arm64.msi'
-  else if Version.Major >= 10 then
-  begin
-    if ProcessorArchitecture = paX64 then Result := 'OpenVPN-2.7.10-I001-amd64.msi'
-    else Result := 'OpenVPN-2.7.10-I001-x86.msi';
-  end
-  else
-  begin
-    { OpenVPN 2.7 needs Windows 10; 2.6 is the last line that still runs on Windows 8 and 8.1. }
-    if ProcessorArchitecture = paX64 then Result := 'OpenVPN-2.6.23-I002-amd64.msi'
-    else Result := 'OpenVPN-2.6.23-I002-x86.msi';
-  end;
-end;
-
-function InitializeSetup: Boolean;
-var
-  ErrorCode: Integer;
-begin
-  Result := True;
-  if not HasDotNet45 then
-  begin
-    if MsgBox('VPN Connect needs Microsoft .NET Framework 4.5 or newer, which is part of Windows 8 and later but is missing on this PC.' + #13#10#13#10 +
-              'Open the Microsoft download page now?', mbError, MB_YESNO) = IDYES then
-      ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet-framework', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
-    Result := False;
-  end;
+  if ProcessorArchitecture = paARM64 then Result := 'OpenVPN-2.7.10-I001-arm64.msi'
+  else if ProcessorArchitecture = paX64 then Result := 'OpenVPN-2.7.10-I001-amd64.msi'
+  else Result := 'OpenVPN-2.7.10-I001-x86.msi';
 end;
 
 { A running copy is asked to disconnect and close, so no tunnel outlives its app. }
@@ -152,10 +117,7 @@ begin
   WizardForm.StatusLabel.Caption := 'Installing OpenVPN (' + Msi + ')...';
   { Only the engine, the interactive service, and the drivers: VPN Connect is the tray app, so the OpenVPN GUI
     is left out. Setting ADDLOCAL replaces the package's default selection, so every needed feature is listed. }
-  if Pos('2.6.', Msi) > 0 then
-    Code := RunMsi(Msi, 'ADDLOCAL=OpenVPN,OpenVPN.Service,Drivers,Drivers.TAPWindows6,Drivers.Wintun')
-  else
-    Code := RunMsi(Msi, 'ADDLOCAL=OpenVPN,OpenVPN.Service,Drivers,Drivers.TAPWindows6,Drivers.OvpnDco');
+  Code := RunMsi(Msi, 'ADDLOCAL=OpenVPN,OpenVPN.Service,Drivers,Drivers.TAPWindows6,Drivers.OvpnDco');
   if ((Code <> 0) and (Code <> 3010) and (Code <> 1641)) or not OpenVpnInstalled then
     Code := RunMsi(Msi, '');
   if ((Code = 0) or (Code = 3010) or (Code = 1641)) and not OpenVpnInstalled then

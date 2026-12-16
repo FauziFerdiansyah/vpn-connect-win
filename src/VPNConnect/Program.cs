@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Threading;
 using VPNConnect.Core;
 using VPNConnect.Ui;
+using static VPNConnect.S;
 
 namespace VPNConnect
 {
@@ -171,13 +172,19 @@ namespace VPNConnect
             }
         }
 
-        void OnToggle()
+        async void OnToggle()
         {
             if (!vpn.Phase.IsActive() && AppSettings.Current.Missing().Count > 0)
             {
                 OpenSettings(false);
                 return;
             }
+            // A manual connect can ask Windows Hello first; automatic starts never prompt, and a PC
+            // without Hello configured connects straight through instead of locking the user out.
+            if (!vpn.Phase.IsActive() && AppSettings.Current.LockConnect &&
+                await HelloLock.Available() &&
+                !await HelloLock.Verify(L("Konfirmasi untuk menyambungkan VPN Connect", "Confirm to connect VPN Connect")))
+                return;
             vpn.Toggle();
         }
 

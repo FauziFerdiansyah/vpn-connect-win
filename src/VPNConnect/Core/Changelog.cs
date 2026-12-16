@@ -24,6 +24,17 @@ namespace VPNConnect.Core
     {
         public static readonly ChangelogEntry[] Entries =
         {
+            new ChangelogEntry("1.1.0",
+                new[]
+                {
+                    "Optional Windows Hello lock: connecting can ask for your face, fingerprint, or Windows PIN first",
+                    "The app now runs on modern .NET 8, so Windows 10 or newer is required",
+                },
+                new[]
+                {
+                    "Kunci Windows Hello opsional: menyambung bisa meminta wajah, sidik jari, atau PIN Windows dulu",
+                    "App kini berjalan di .NET 8 modern, jadi butuh Windows 10 atau lebih baru",
+                }),
             new ChangelogEntry("1.0.16",
                 new[]
                 {
