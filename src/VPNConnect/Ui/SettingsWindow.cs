@@ -90,6 +90,7 @@ namespace VPNConnect.Ui
             logSection = Section("Log", LogSection(), "doc");
             stack.Children.Add(logSection);
             stack.Children.Add(Section(L("Tutup app", "Close the app"), QuitSection(), "power"));
+            stack.Children.Add(Section(L("Bantuan", "Help"), HelpSection(), "info"));
             stack.Children.Add(Section(L("Catatan perubahan", "Changelog"), ChangelogSection(), "doc"));
 
             scroller = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -548,6 +549,39 @@ namespace VPNConnect.Ui
             NetworkRepair.Shared.Changed += () => Dispatcher.BeginInvoke(new Action(render));
             VpnController.Shared.Changed += () => Dispatcher.BeginInvoke(new Action(render));
             render();
+
+            var divider = new Border { Height = 1, Background = Theme.Brush(p.Hairline), Margin = new Thickness(0, 10, 0, 10) };
+            s.Children.Add(divider);
+            var relayRows = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            Action renderRelay = () =>
+            {
+                relayRows.Children.Clear();
+                if (!EmulatorRelay.Enabled) return;
+                foreach (var addr in EmulatorRelay.LocalAddresses())
+                {
+                    var line = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+                    var copy = PillButton.OfText(L("Salin", "Copy"), false, "copy");
+                    copy.Margin = new Thickness(8, 0, 0, 0);
+                    var target = addr + ":" + EmulatorRelay.Port;
+                    copy.Clicked += () => { try { Clipboard.SetText(target); } catch (Exception) { } };
+                    DockPanel.SetDock(copy, Dock.Right);
+                    line.Children.Add(copy);
+                    line.Children.Add(Theme.Text("http://" + target, 12.5, p.Ink));
+                    relayRows.Children.Add(line);
+                }
+            };
+            s.Children.Add(SwitchRow(L("Bagikan VPN ke emulator", "Share the VPN with emulators"), EmulatorRelay.Enabled, v =>
+            {
+                EmulatorRelay.Enabled = v;
+                renderRelay();
+            }));
+            var relayHelp = Theme.Text(L("Emulator atau VM yang jaringannya melewati PC ini tidak ikut masuk VPN. Nyalakan ini, lalu isi proxy HTTP emulator dengan salah satu alamat di bawah, port " + EmulatorRelay.Port + ". Trafik emulator ikut masuk tunnel. Matikan lagi setelah selesai karena siapa pun di jaringan yang sama bisa memakainya. Windows mungkin meminta izin firewall sekali.",
+                                       "An emulator or VM whose network bridges past this PC does not go through the VPN. Turn this on, then set the emulator's HTTP proxy to one of the addresses below, port " + EmulatorRelay.Port + ". Its traffic joins the tunnel. Turn it off again afterwards, since anyone on the same network can use it. Windows may ask for firewall approval once."), 12.5, p.InkMuted);
+            relayHelp.TextWrapping = TextWrapping.Wrap;
+            relayHelp.Margin = new Thickness(0, 2, 0, 4);
+            s.Children.Add(relayHelp);
+            s.Children.Add(relayRows);
+            renderRelay();
             return s;
         }
 
@@ -626,7 +660,7 @@ namespace VPNConnect.Ui
             {
                 var now = PillButton.OfText(L("Perbarui sekarang", "Update now"), true, "download");
                 now.Margin = new Thickness(8, 0, 0, 0);
-                now.Clicked += async () => await updater.UpdateNow();
+                now.Clicked += () => ConfirmUpdateWindow.Ask(updater.Release?.Version ?? "", () => updater.UpdateNow());
                 buttons.Children.Add(now);
             }
             var check = PillButton.OfText(L("Cek update", "Check for updates"), false, "refresh");
@@ -798,6 +832,31 @@ namespace VPNConnect.Ui
             row.Children.Add(quit);
             row.Children.Add(Theme.Text(L("VPN diputus dan ikon di tray hilang. Menutup jendela ini saja tidak memutus VPN.", "The VPN disconnects and the tray icon goes away. Closing this window alone keeps the VPN up."), 12.5, p.InkMuted));
             return row;
+        }
+
+        UIElement HelpSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var gap = new Thickness(8, 0, 0, 0);
+            var faq = PillButton.OfText("FAQ", false, "info");
+            faq.Clicked += () => Open("https://fauzi.is-a.dev/vpn-connect/faq.html");
+            var privacy = PillButton.OfText(L("Privasi", "Privacy"), false, "lock");
+            privacy.Margin = gap;
+            privacy.Clicked += () => Open("https://fauzi.is-a.dev/vpn-connect/privacy.html");
+            var terms = PillButton.OfText(L("Ketentuan", "Terms"), false, "doc");
+            terms.Margin = gap;
+            terms.Clicked += () => Open("https://fauzi.is-a.dev/vpn-connect/terms.html");
+            row.Children.Add(faq);
+            row.Children.Add(privacy);
+            row.Children.Add(terms);
+            s.Children.Add(row);
+            var hint = Theme.Text(L("Dibuka di browser. Termasuk jawaban soal emulator dan UDP/TCP.", "Opens in the browser. Includes the emulator and UDP/TCP answers."), 12.5, p.InkMuted);
+            hint.TextWrapping = TextWrapping.Wrap;
+            hint.Margin = new Thickness(0, 8, 0, 0);
+            s.Children.Add(hint);
+            return s;
         }
 
         UIElement ChangelogSection()

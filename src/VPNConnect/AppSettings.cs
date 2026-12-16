@@ -25,7 +25,7 @@ namespace VPNConnect
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public string Host = "", Port = "", Proto = "tcp-client", ProfilePath = "", Username = "", OpenVpnOverride = "";
-        public bool AutoConnect, AutoReconnect = true, AutoUpdate = true;
+        public bool AutoConnect, AutoReconnect = true, AutoUpdate = true, EmulatorRelay;
         public string Theme = "system", Language = "en";
         public string LastRunVersion = "";
         public double Opacity = 1;
@@ -57,6 +57,7 @@ namespace VPNConnect
                     AutoConnect = get("autoConnect", "0") == "1";
                     AutoReconnect = get("autoReconnect", "1") == "1";
                     AutoUpdate = get("autoUpdate", "1") == "1";
+                    EmulatorRelay = get("emulatorRelay", "0") == "1";
                     Theme = get("theme", Theme);
                     LastRunVersion = get("lastRunVersion", "");
                     Language = get("language", Language);
@@ -84,6 +85,7 @@ namespace VPNConnect
                         { "host", Host }, { "port", Port }, { "proto", Proto }, { "profilePath", ProfilePath },
                         { "username", Username }, { "openvpnOverride", OpenVpnOverride },
                         { "autoConnect", AutoConnect ? "1" : "0" }, { "autoReconnect", AutoReconnect ? "1" : "0" }, { "autoUpdate", AutoUpdate ? "1" : "0" },
+                        { "emulatorRelay", EmulatorRelay ? "1" : "0" },
                         { "theme", Theme }, { "language", Language }, { "lastRunVersion", LastRunVersion },
                         { "opacity", Opacity.ToString(System.Globalization.CultureInfo.InvariantCulture) },
                     }.Select(kv => kv.Key + "=" + Uri.EscapeDataString(kv.Value ?? ""));

@@ -24,6 +24,19 @@ namespace VPNConnect.Core
     {
         public static readonly ChangelogEntry[] Entries =
         {
+            new ChangelogEntry("1.0.13",
+                new[]
+                {
+                    "Settings > Network > \"Share the VPN with emulators\" runs a local HTTP proxy so an emulator's traffic can ride the tunnel",
+                    "Downloading an update now asks for confirmation first",
+                    "Settings > Help opens the FAQ, privacy policy, and terms in your browser",
+                },
+                new[]
+                {
+                    "Pengaturan > Jaringan > \"Bagikan VPN ke emulator\" menjalankan proxy HTTP lokal agar trafik emulator ikut tunnel",
+                    "Mengunduh pembaruan kini meminta konfirmasi dulu",
+                    "Pengaturan > Bantuan membuka FAQ, kebijakan privasi, dan ketentuan di browser",
+                }),
             new ChangelogEntry("1.0.12",
                 new[]
                 {

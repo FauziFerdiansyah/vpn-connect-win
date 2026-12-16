@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -206,7 +207,7 @@ namespace VPNConnect.Ui
             action.Clicked += async () =>
             {
                 if (Updater.Shared.State == UpdateState.Ready) Updater.Shared.Install();
-                else await Updater.Shared.UpdateNow();
+                else ConfirmUpdateWindow.Ask(Updater.Shared.Release?.Version ?? "", () => Updater.Shared.UpdateNow());
             };
             check = new System.Windows.Shapes.Path
             {
@@ -497,6 +498,50 @@ namespace VPNConnect.Ui
         public static void ShowPopup(string version)
         {
             if (open == null) open = new ChangelogWindow(version);
+            open.Show();
+            open.Activate();
+        }
+    }
+
+    /// <summary>Asks once before an update starts downloading and installing.</summary>
+    sealed class ConfirmUpdateWindow : Window
+    {
+        static ConfirmUpdateWindow open;
+
+        ConfirmUpdateWindow(string version, Func<Task> act)
+        {
+            var p = Theme.P;
+            Title = L("Perbarui ke versi ", "Update to version ") + version;
+            Width = 360;
+            SizeToContent = SizeToContent.Height;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = System.Windows.Media.Brushes.Transparent;
+            ShowInTaskbar = false;
+            using (var icon = typeof(ConfirmUpdateWindow).Assembly.GetManifestResourceStream("app.ico"))
+                Icon = System.Windows.Media.Imaging.BitmapFrame.Create(icon, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            var frame = new Grid { Margin = new Thickness(12) };
+            frame.Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.35 };
+            frame.Children.Add(new PopupCard(
+                L("Versi " + version, "Version " + version), "download",
+                L("Perbarui ke versi " + version + "?", "Update to version " + version + "?"),
+                L("Versi baru diunduh, diperiksa keamanannya, lalu dipasang. Windows meminta izin sekali, lalu app dibuka ulang otomatis dan VPN tersambung lagi.", "The new version is downloaded, verified, then installed. Windows asks for permission once, then the app restarts by itself and the VPN reconnects."),
+                null,
+                new PopupCard.Action { Title = L("Perbarui", "Update"), Icon = "download", Act = async () => { Close(); await act(); } },
+                Close));
+            Content = frame;
+            MouseLeftButtonDown += (s, e) => { try { DragMove(); } catch (InvalidOperationException) { } };
+            PreviewKeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
+            Closed += (s, e) => open = null;
+            Opacity = AppSettings.Current.Opacity;
+        }
+
+        /// <summary>Shows the confirm popup, then runs the update if accepted.</summary>
+        public static void Ask(string version, Func<Task> act)
+        {
+            if (open == null) open = new ConfirmUpdateWindow(version, act);
             open.Show();
             open.Activate();
         }

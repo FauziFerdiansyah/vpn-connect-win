@@ -111,6 +111,7 @@ namespace VPNConnect
         public void Start()
         {
             vpn.Start();
+            EmulatorRelay.StartIfEnabled();
             lastLook = Look();
             popup = new PopupWindow(vpn);
             popup.Panel.Toggle += OnToggle;
