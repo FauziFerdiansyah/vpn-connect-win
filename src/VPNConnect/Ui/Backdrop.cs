@@ -13,7 +13,7 @@ namespace VPNConnect.Ui
     {
         static readonly Point[] Homes = { new Point(0.85, 0.10), new Point(0.08, 0.42), new Point(0.80, 0.88), new Point(0.25, 0.70) };
         readonly double[] seeds = new double[21];
-        double glow = 0.45, glowTarget = 0.45, speed, phase;
+        double glow = 0.45, glowTarget = 0.45, speed, phase, paint;
         bool moving, hooked;
         TimeSpan last = TimeSpan.Zero;
 
@@ -66,7 +66,13 @@ namespace VPNConnect.Ui
             speed += Math.Max(Math.Min(target - speed, dt / 1.5), -dt / 1.5);
             phase += dt * speed;
             glow += Math.Max(Math.Min(glowTarget - glow, dt / 0.7), -dt / 0.7);
-            InvalidateVisual();
+            // The drift is slow; repainting at roughly 30 fps keeps scrolling the settings window cheap.
+            paint += dt;
+            if (paint >= 0.033)
+            {
+                paint = 0;
+                InvalidateVisual();
+            }
             if (!moving && speed <= 0 && Math.Abs(glow - glowTarget) < 0.001) Unhook();
         }
 

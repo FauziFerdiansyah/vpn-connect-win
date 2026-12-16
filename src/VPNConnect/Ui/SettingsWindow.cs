@@ -701,11 +701,10 @@ namespace VPNConnect.Ui
                 now.Clicked += () => ConfirmUpdateWindow.Ask(updater.Release?.Version ?? "", () => updater.UpdateNow());
                 buttons.Children.Add(now);
             }
-            else
+            else if (updater.State == UpdateState.Idle || updater.State == UpdateState.UpToDate || updater.State == UpdateState.Failed)
             {
                 var check = PillButton.OfText(L("Cek update", "Check for updates"), false, "refresh");
                 check.Margin = new Thickness(8, 0, 0, 0);
-                check.IsEnabled = updater.State != UpdateState.Checking && updater.State != UpdateState.Downloading && updater.State != UpdateState.Installing;
                 check.Clicked += async () => await updater.Check();
                 buttons.Children.Add(check);
             }

@@ -24,6 +24,15 @@ namespace VPNConnect.Core
     {
         public static readonly ChangelogEntry[] Entries =
         {
+            new ChangelogEntry("1.0.16",
+                new[]
+                {
+                    "Settings scrolls smoothly again while the VPN is connected; the ambient drift now runs at a lighter frame rate",
+                },
+                new[]
+                {
+                    "Pengaturan kembali gulir halus saat VPN tersambung; animasi latar kini berjalan lebih ringan",
+                }),
             new ChangelogEntry("1.0.15",
                 new[]
                 {
