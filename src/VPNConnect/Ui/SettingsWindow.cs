@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using VPNConnect.Core;
 using static VPNConnect.S;
@@ -64,16 +65,28 @@ namespace VPNConnect.Ui
 
         public void Build()
         {
+            var hadContent = root.Children.Count > 0;
             var offset = scroller?.VerticalOffset ?? 0;
             root.Children.Clear();
+            // Clear the cached bitmap first so theme switches repaint the backdrop immediately.
+            backdrop.CacheMode = null;
             root.Children.Add(backdrop);
             backdrop.Set(0.6, false, false);
+            backdrop.InvalidateVisual();
             // The backdrop never moves here: cache it as a bitmap so scrolling only composites.
             backdrop.CacheMode = new BitmapCache();
             var p = Theme.P;
             var stack = new StackPanel { Margin = new Thickness(20), MaxWidth = 640 };
             TextElement.SetFontFamily(stack, Theme.Font);
             TextElement.SetForeground(stack, Theme.Brush(p.Ink));
+
+            var titleBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 18) };
+            titleBar.Children.Add(new Image { Source = Theme.Snail, Width = 42, Height = 42 });
+            var heading = Theme.Text(L("Pengaturan", "Settings"), 24, p.Ink, FontWeights.Bold);
+            heading.VerticalAlignment = VerticalAlignment.Center;
+            heading.Margin = new Thickness(12, 0, 0, 0);
+            titleBar.Children.Add(heading);
+            stack.Children.Add(titleBar);
 
             setupHolder = new StackPanel();
             stack.Children.Add(setupHolder);
@@ -96,6 +109,13 @@ namespace VPNConnect.Ui
             scroller = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             root.Children.Add(scroller);
             ApplyOpacity();
+            if (hadContent && !Theme.ReduceMotion)
+            {
+                root.BeginAnimation(OpacityProperty, new DoubleAnimation(0.84, 1.0, TimeSpan.FromMilliseconds(200))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            }
             Dispatcher.BeginInvoke(new Action(() => scroller.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
         }
 
@@ -144,19 +164,26 @@ namespace VPNConnect.Ui
         FrameworkElement Section(string title, UIElement content, string icon = null)
         {
             var p = Theme.P;
-            var holder = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 6) };
+            var holder = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 8) };
             if (icon != null)
             {
-                var glyph = Glyphs.Icon(icon, p.AccentStrong, 14);
-                glyph.Margin = new Thickness(0, 0, 7, 0);
-                header.Children.Add(glyph);
+                var badge = new Border
+                {
+                    Width = 28,
+                    Height = 28,
+                    CornerRadius = new CornerRadius(8),
+                    Background = Theme.Brush(Color.FromArgb(0x2E, p.Accent.R, p.Accent.G, p.Accent.B)),
+                    Margin = new Thickness(0, 0, 9, 0),
+                    Child = Glyphs.Icon(icon, p.AccentStrong, 15),
+                };
+                header.Children.Add(badge);
             }
-            var text = Theme.Text(title, 13, p.InkMuted, FontWeights.SemiBold);
+            var text = Theme.Text(title, 15.5, p.Ink, FontWeights.SemiBold);
             text.VerticalAlignment = VerticalAlignment.Center;
             header.Children.Add(text);
             holder.Children.Add(header);
-            holder.Children.Add(Theme.Glass(18, content, new Thickness(16, 8, 16, 8)));
+            holder.Children.Add(Theme.Glass(18, content, new Thickness(16, 10, 16, 10)));
             return holder;
         }
 

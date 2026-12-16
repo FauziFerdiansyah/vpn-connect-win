@@ -24,6 +24,17 @@ namespace VPNConnect.Core
     {
         public static readonly ChangelogEntry[] Entries =
         {
+            new ChangelogEntry("1.0.14",
+                new[]
+                {
+                    "Switching themes now refreshes the backdrop right away with a smooth transition",
+                    "Settings section cards are more clearly visible with larger titles and icons",
+                },
+                new[]
+                {
+                    "Ganti tema kini langsung memperbarui latar dengan transisi mulus",
+                    "Kartu bagian Pengaturan kini terlihat lebih jelas dengan judul dan ikon lebih besar",
+                }),
             new ChangelogEntry("1.0.13",
                 new[]
                 {

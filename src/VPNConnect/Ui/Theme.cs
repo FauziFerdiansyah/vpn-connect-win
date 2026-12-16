@@ -26,12 +26,12 @@ namespace VPNConnect.Ui
             BgTop = Rgb(t.Background), BgBottom = Rgb(t.Surface), Ink = Rgb(t.Ink), InkMuted = Rgb(t.InkMuted),
             Accent = Rgb(t.Accent), AccentEnd = Rgb(t.AccentEnd), AccentStrong = Rgb(t.AccentStrong), OnAccent = Rgb(t.OnAccent),
             TrackOff = Rgb(t.TrackOff), Knob = Rgb(t.Knob), Danger = Rgb(t.Danger),
-            Hairline = dark ? Argb(0x24FFF4E3) : Argb(0x242A1602),
-            GlassTop = dark ? Argb(0x24FFFFFF) : Argb(0xA6FFFFFF),
-            GlassBottom = dark ? Argb(0x0DFFFFFF) : Argb(0x59FFFFFF),
-            EdgeHigh = dark ? Argb(0x52FFFFFF) : Argb(0xF2FFFFFF),
-            EdgeLow = dark ? Argb(0x0FFFFFFF) : Argb(0x40FFFFFF),
-            Field = dark ? Argb(0x1FFFFFFF) : Argb(0x8CFFFFFF),
+            Hairline = dark ? Argb(0x2AFFF4E3) : Argb(0x282A1602),
+            GlassTop = dark ? Argb(0x32FFFFFF) : Argb(0xD9FFFFFF),
+            GlassBottom = dark ? Argb(0x16FFFFFF) : Argb(0xA6FFFFFF),
+            EdgeHigh = dark ? Argb(0x66FFE8C8) : Argb(0xFFFFFFFF),
+            EdgeLow = dark ? Argb(0x24FFE8C8) : Argb(0x66C97A2B),
+            Field = dark ? Argb(0x24FFFFFF) : Argb(0xA6FFFFFF),
             Blobs = dark
                 ? new[] { Argb(0x73FF7A00), Argb(0x40FFB300), Argb(0x59C2410C) }
                 : new[] { Argb(0xB3FF8A1F), Argb(0xCCFFD23F), Argb(0x80FFB36B) },
