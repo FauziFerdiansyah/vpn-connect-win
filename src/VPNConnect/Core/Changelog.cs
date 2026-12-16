@@ -24,6 +24,17 @@ namespace VPNConnect.Core
     {
         public static readonly ChangelogEntry[] Entries =
         {
+            new ChangelogEntry("1.0.15",
+                new[]
+                {
+                    "The Settings backdrop animates like the tray panel while the VPN is connected",
+                    "When an update is available, only \"Update now\" is shown; \"Check for updates\" comes back after it is installed or a newer release appears",
+                },
+                new[]
+                {
+                    "Latar Pengaturan ikut bergerak seperti panel tray saat VPN tersambung",
+                    "Saat ada versi baru hanya \"Perbarui sekarang\" yang tampil; \"Cek update\" kembali setelah terpasang atau ada rilis lebih baru",
+                }),
             new ChangelogEntry("1.0.14",
                 new[]
                 {

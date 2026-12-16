@@ -58,6 +58,9 @@ namespace VPNConnect.Ui
             };
             VpnController.Shared.Logged += line => { if (logBox != null) AppendLog(line); };
             VpnController.Shared.LogCleared += RenderLog;
+            // The backdrop drifts while the VPN is connected, matching the tray panel; the bitmap cache
+            // only helps while it is still, so swap it out when motion starts.
+            VpnController.Shared.Changed += () => Dispatcher.BeginInvoke(new Action(SyncBackdrop));
             Build();
         }
 
@@ -71,10 +74,7 @@ namespace VPNConnect.Ui
             // Clear the cached bitmap first so theme switches repaint the backdrop immediately.
             backdrop.CacheMode = null;
             root.Children.Add(backdrop);
-            backdrop.Set(0.6, false, false);
-            backdrop.InvalidateVisual();
-            // The backdrop never moves here: cache it as a bitmap so scrolling only composites.
-            backdrop.CacheMode = new BitmapCache();
+            SyncBackdrop();
             var p = Theme.P;
             var stack = new StackPanel { Margin = new Thickness(20), MaxWidth = 640 };
             TextElement.SetFontFamily(stack, Theme.Font);
@@ -117,6 +117,17 @@ namespace VPNConnect.Ui
                 });
             }
             Dispatcher.BeginInvoke(new Action(() => scroller.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
+        }
+
+        void SyncBackdrop()
+        {
+            var moving = VpnController.Shared.Phase.IsActive();
+            // The still backdrop is cached as a bitmap so scrolling only composites; while it drifts the
+            // cache is off so every frame repaints.
+            backdrop.Set(0.6, moving, false);
+            var cache = moving ? null : new BitmapCache();
+            if ((cache == null) != (backdrop.CacheMode == null)) backdrop.CacheMode = cache;
+            backdrop.InvalidateVisual();
         }
 
         public void RevealLog()
@@ -690,11 +701,14 @@ namespace VPNConnect.Ui
                 now.Clicked += () => ConfirmUpdateWindow.Ask(updater.Release?.Version ?? "", () => updater.UpdateNow());
                 buttons.Children.Add(now);
             }
-            var check = PillButton.OfText(L("Cek update", "Check for updates"), false, "refresh");
-            check.Margin = new Thickness(8, 0, 0, 0);
-            check.IsEnabled = updater.State != UpdateState.Checking && updater.State != UpdateState.Downloading && updater.State != UpdateState.Installing;
-            check.Clicked += async () => await updater.Check();
-            buttons.Children.Add(check);
+            else
+            {
+                var check = PillButton.OfText(L("Cek update", "Check for updates"), false, "refresh");
+                check.Margin = new Thickness(8, 0, 0, 0);
+                check.IsEnabled = updater.State != UpdateState.Checking && updater.State != UpdateState.Downloading && updater.State != UpdateState.Installing;
+                check.Clicked += async () => await updater.Check();
+                buttons.Children.Add(check);
+            }
             buttons.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(buttons, Dock.Right);
             row.Children.Add(buttons);
