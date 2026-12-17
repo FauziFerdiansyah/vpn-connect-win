@@ -24,6 +24,9 @@ namespace VPNConnect.Core
     {
         public static readonly ChangelogEntry[] Entries =
         {
+            new ChangelogEntry("1.2.2",
+                new[] { "The Update, Export, Import, and close buttons in popups respond to clicks again (before, a click did nothing)" },
+                new[] { "Tombol Perbarui, Ekspor, Impor, dan tutup di popup kembali bisa diklik (sebelumnya klik tidak ada aksi apa pun)" }),
             new ChangelogEntry("1.2.1",
                 new[] { "Exporting and importing a .vpnc backup no longer freezes the app", "Fixed settings looking empty every time the app reopened (after End Task, Quit, or a restart): saved settings are now read at startup, and saving is crash-safe" },
                 new[] { "Ekspor dan impor cadangan .vpnc tidak lagi membuat aplikasi tersendat", "Memperbaiki pengaturan yang tampak kosong setiap kali app dibuka ulang (setelah End Task, Tutup app, atau restart): pengaturan tersimpan kini dibaca saat app dibuka, dan penyimpanannya aman dari penutupan paksa" }),
