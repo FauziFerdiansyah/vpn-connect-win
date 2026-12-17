@@ -104,6 +104,9 @@ jobs:
 
       - name: Uninstall
         run: |
+          # The update test relaunches the installed app; let it quit and exit fully so its exe is not locked.
+          Start-Process "$env:ProgramFiles\VPN Connect\VPNConnect.exe" -ArgumentList '--quit' -Wait
+          Get-Process VPNConnect -ErrorAction SilentlyContinue | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
           $p = Start-Process "$env:ProgramFiles\VPN Connect\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           "uninstall exit $($p.ExitCode)"
           if (Test-Path "$env:ProgramFiles\VPN Connect\VPNConnect.exe") { exit 1 }
