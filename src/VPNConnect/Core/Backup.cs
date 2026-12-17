@@ -168,31 +168,9 @@ namespace VPNConnect.Core
         }
 
         /// <summary>PBKDF2 with HMAC-SHA256 (RFC 8018); .NET Framework 4.5 only offers the SHA-1 variant.</summary>
-        public static byte[] Pbkdf2Sha256(byte[] password, byte[] salt, int iterations, int length)
-        {
-            var output = new byte[length];
-            using (var hmac = new HMACSHA256(password))
-            {
-                var block = new byte[salt.Length + 4];
-                Buffer.BlockCopy(salt, 0, block, 0, salt.Length);
-                for (int index = 1, offset = 0; offset < length; index++, offset += 32)
-                {
-                    block[salt.Length] = (byte)(index >> 24);
-                    block[salt.Length + 1] = (byte)(index >> 16);
-                    block[salt.Length + 2] = (byte)(index >> 8);
-                    block[salt.Length + 3] = (byte)index;
-                    var u = hmac.ComputeHash(block);
-                    var t = (byte[])u.Clone();
-                    for (int i = 1; i < iterations; i++)
-                    {
-                        u = hmac.ComputeHash(u);
-                        for (int j = 0; j < t.Length; j++) t[j] ^= u[j];
-                    }
-                    Buffer.BlockCopy(t, 0, output, offset, Math.Min(32, length - offset));
-                }
-            }
-            return output;
-        }
+        /// <summary>Native PBKDF2: one call instead of hundreds of thousands of managed HMAC rounds, which stalled the app.</summary>
+        public static byte[] Pbkdf2Sha256(byte[] password, byte[] salt, int iterations, int length) =>
+            Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, length);
 
         static byte[] Mac(byte[] key, byte[] salt, byte[] iv, byte[] cipher)
         {

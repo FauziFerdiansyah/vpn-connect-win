@@ -44,3 +44,28 @@ namespace VPNConnect.Tests
         }
     }
 }
+
+namespace VPNConnect.Tests
+{
+    public class AtomicFileTests
+    {
+        [Fact]
+        public void TornWriteFallsBackToPreviousCopy()
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "vc-atomic-" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(dir);
+            try
+            {
+                var path = System.IO.Path.Combine(dir, "settings.ini");
+                AtomicFile.Write(path, System.Text.Encoding.UTF8.GetBytes("host=one"));
+                AtomicFile.Write(path, System.Text.Encoding.UTF8.GetBytes("host=two"));
+                Assert.Equal("host=two", System.IO.File.ReadAllText(AtomicFile.ReadablePath(path)));
+                Assert.False(System.IO.File.Exists(path + ".tmp"));
+                // What a plain overwrite killed by End Task used to leave behind: an empty file.
+                System.IO.File.WriteAllText(path, "");
+                Assert.Equal("host=one", System.IO.File.ReadAllText(AtomicFile.ReadablePath(path)));
+            }
+            finally { System.IO.Directory.Delete(dir, true); }
+        }
+    }
+}

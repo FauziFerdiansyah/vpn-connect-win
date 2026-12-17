@@ -44,12 +44,13 @@ namespace VPNConnect
         {
             try
             {
-                if (File.Exists(IniPath))
+                var ini = AtomicFile.ReadablePath(IniPath);
+                if (File.Exists(ini))
                 {
-                    var map = File.ReadAllLines(IniPath)
+                    var map = File.ReadAllLines(ini)
                         .Select(l => l.Split(new[] { '=' }, 2))
                         .Where(p => p.Length == 2)
-                        .ToDictionary(p => p[0].Trim(), p => Uri.UnescapeDataString(p[1].Trim()));
+                        .GroupBy(p => p[0].Trim()).ToDictionary(g => g.Key, g => Uri.UnescapeDataString(g.Last()[1].Trim()));
                     Func<string, string, string> get = (k, d) => map.ContainsKey(k) ? map[k] : d;
                     Host = get("host", Host);
                     Port = get("port", Port);
@@ -82,12 +83,13 @@ namespace VPNConnect
         {
             try
             {
-                if (File.Exists(IniPath))
+                var ini = AtomicFile.ReadablePath(IniPath);
+                if (File.Exists(ini))
                 {
-                    var map = File.ReadAllLines(IniPath)
+                    var map = File.ReadAllLines(ini)
                         .Select(l => l.Split(new[] { '=' }, 2))
                         .Where(kv => kv.Length == 2)
-                        .ToDictionary(kv => kv[0].Trim(), kv => Uri.UnescapeDataString(kv[1].Trim()));
+                        .GroupBy(kv => kv[0].Trim()).ToDictionary(g => g.Key, g => Uri.UnescapeDataString(g.Last()[1].Trim()));
                     var byId = new Dictionary<string, VpnProfile>();
                     foreach (var kv in map)
                     {
@@ -228,7 +230,7 @@ namespace VPNConnect
                         map[k + "host"] = prof.Host; map[k + "port"] = prof.Port; map[k + "proto"] = prof.Proto;
                         map[k + "profilePath"] = prof.ProfilePath; map[k + "username"] = prof.Username;
                     }
-                    File.WriteAllLines(IniPath, map.Select(kv => kv.Key + "=" + Uri.EscapeDataString(kv.Value ?? "")).ToArray());
+                    AtomicFile.Write(IniPath, Encoding.UTF8.GetBytes(string.Join("\r\n", map.Select(kv => kv.Key + "=" + Uri.EscapeDataString(kv.Value ?? "")).ToArray()) + "\r\n"));
                     WriteSecret("password", Password);
                     WriteSecret("totp", TotpSeed);
                 }
@@ -239,14 +241,18 @@ namespace VPNConnect
 
         static string ReadSecret(string name)
         {
-            try
+            var path = Path.Combine(Dir, name + ".bin");
+            // A torn .bin fails to decrypt; fall back to the copy kept by the previous write.
+            foreach (var candidate in new[] { path, path + ".bak" })
             {
-                var path = Path.Combine(Dir, name + ".bin");
-                if (!File.Exists(path)) return "";
-                var plain = ProtectedData.Unprotect(File.ReadAllBytes(path), Entropy, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(plain);
+                try
+                {
+                    if (!File.Exists(candidate)) continue;
+                    return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(candidate), Entropy, DataProtectionScope.CurrentUser));
+                }
+                catch (Exception) { }
             }
-            catch (Exception) { return ""; }
+            return "";
         }
 
         static void WriteSecret(string name, string value)
@@ -255,9 +261,10 @@ namespace VPNConnect
             if (string.IsNullOrEmpty(value))
             {
                 if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path + ".bak")) File.Delete(path + ".bak");
                 return;
             }
-            File.WriteAllBytes(path, ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
+            AtomicFile.Write(path, ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
         }
 
         public string OpenVpnPath => OpenVpnLauncher.Find(OpenVpnOverride);

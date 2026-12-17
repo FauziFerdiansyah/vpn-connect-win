@@ -1,13 +1,9 @@
 VPN Connect untuk Windows.
 
 ## What's new / Yang baru
-- Multiple VPN profiles: add servers in Settings > Profile, give each an optional name, and switch from the tray panel or Settings / Multi profil VPN: tambah server di Pengaturan > Profil, beri nama opsional, dan pindah dari panel tray atau Pengaturan
-- Each profile has its own color theme (orange, blue, purple, red, yellow, green, gray), applied instantly to the whole app whether connected or not / Setiap profil punya warna tema sendiri (oren, biru, ungu, merah, kuning, hijau, abu), langsung diterapkan ke seluruh aplikasi baik saat tersambung maupun terputus
-- The download trace uses the profile color at high contrast; upload stays gray / Grafik unduh memakai warna profil dengan kontras tinggi; unggah tetap abu-abu
-- Switching profiles while connected disconnects and reconnects to the chosen profile / Pindah profil saat tersambung akan memutus lalu menyambung ke profil yang dipilih
-- Your existing setup becomes the first profile automatically, including the encrypted password and TOTP seed / Pengaturan lama otomatis menjadi profil pertama, termasuk kata sandi dan seed TOTP terenkripsi
-- Optional Windows Hello lock before a manual connect / Kunci Windows Hello opsional sebelum menyambung manual
-- Now runs on .NET 8 (bundled, nothing extra to install), so Windows 10 or newer is required / Kini berjalan di .NET 8 (sudah termasuk), jadi butuh Windows 10 atau lebih baru
+- Exporting and importing a .vpnc backup no longer freezes the app / Ekspor dan impor cadangan .vpnc tidak lagi membuat aplikasi tersendat
+- Settings survive ending the app from Task Manager: they are written safely and restored from the previous copy if a write was cut off / Pengaturan tetap aman saat aplikasi ditutup paksa lewat Task Manager: disimpan dengan aman dan dipulihkan dari salinan sebelumnya bila penyimpanan terpotong
+- Includes 1.2.0: multiple VPN profiles with a color theme each, Windows Hello lock, and .NET 8 / Termasuk 1.2.0: multi profil VPN dengan warna tema masing-masing, kunci Windows Hello, dan .NET 8
 
 ## Kebutuhan
 - Windows 10 atau 11. Windows 8/8.1 tetap bisa memakai v1.0.16.
