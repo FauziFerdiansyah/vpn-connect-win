@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using VPNConnect.Core;
 using static VPNConnect.S;
@@ -49,6 +50,8 @@ namespace VPNConnect.Ui
     {
         public event Action Toggle;
         public event Action<bool> OpenSettings;
+        /// <summary>Fired after the active profile changes so the session can reconnect to it.</summary>
+        public event Action ProfileSwitched;
 
         readonly Backdrop backdrop = new Backdrop();
         readonly IVpnView vpn;
@@ -115,6 +118,8 @@ namespace VPNConnect.Ui
             brand.Children.Add(name);
             header.Children.Add(brand);
             root.Children.Add(header);
+            var profiles = AppSettings.Current.Profiles;
+            if (profiles.Count > 1) root.Children.Add(ProfileSelector(profiles));
             updateHolder = new Border { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
             root.Children.Add(updateHolder);
 
@@ -179,6 +184,104 @@ namespace VPNConnect.Ui
             installing = new InstallingOverlay();
             Children.Add(installing);
             Refresh(false);
+        }
+
+        /// <summary>Card under the header listing the active profile; opens a menu to switch. Only exists with 2+ profiles.</summary>
+        FrameworkElement ProfileSelector(IList<VpnProfile> profiles)
+        {
+            var p = Theme.P;
+            var settings = AppSettings.Current;
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                Background = Theme.Brush(p.Field),
+                BorderBrush = Theme.Brush(p.Hairline),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(12, 9, 12, 9),
+                Margin = new Thickness(0, 12, 0, 0),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Focusable = true,
+            };
+            var row = new DockPanel();
+            var chevron = new Path
+            {
+                Data = Geometry.Parse("M 2,5 L 7,10 L 12,5"),
+                Stroke = Theme.Brush(p.AccentStrong),
+                StrokeThickness = 2.2,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Width = 15,
+                Height = 15,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 0, 0),
+            };
+            DockPanel.SetDock(chevron, Dock.Right);
+            row.Children.Add(chevron);
+            var icon = new Grid { Width = 30, Height = 30, Margin = new Thickness(0, 0, 10, 0) };
+            icon.Children.Add(new Border { CornerRadius = new CornerRadius(15), Background = Theme.Brush(Color.FromArgb(0x30, p.Accent.R, p.Accent.G, p.Accent.B)) });
+            var iconGlyph = Glyphs.Icon("person", p.AccentStrong, 15);
+            iconGlyph.HorizontalAlignment = HorizontalAlignment.Center;
+            icon.Children.Add(iconGlyph);
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var active = settings.ActiveProfile;
+            texts.Children.Add(Theme.Text(active.DisplayName, 13.5, p.Ink, FontWeights.SemiBold));
+            texts.Children.Add(Theme.Text(active.Subtitle, 11, p.InkMuted));
+            row.Children.Add(texts);
+            card.Child = row;
+            AutomationProperties.SetName(card, L("Profil VPN", "VPN profile"));
+
+            var list = new StackPanel { Margin = new Thickness(4) };
+            var popup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = card,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                StaysOpen = false,
+                AllowsTransparency = true,
+                Child = new Border
+                {
+                    CornerRadius = new CornerRadius(12),
+                    Background = Theme.Brush(p.BgTop),
+                    BorderBrush = Theme.Brush(p.EdgeHigh),
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 4, 0, 0),
+                    MinWidth = 300,
+                    Child = list,
+                },
+            };
+            foreach (var prof in profiles)
+            {
+                var isOn = prof.Id == settings.ActiveId;
+                var item = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, Focusable = true };
+                var itemRow = new DockPanel();
+                var check = new Border { Width = 22, Child = isOn ? Glyphs.Check(p.AccentStrong, 14) : null, VerticalAlignment = VerticalAlignment.Center };
+                DockPanel.SetDock(check, Dock.Left);
+                itemRow.Children.Add(check);
+                var itemTexts = new StackPanel();
+                itemTexts.Children.Add(Theme.Text(prof.DisplayName, 13.5, p.Ink, isOn ? FontWeights.SemiBold : FontWeights.Normal));
+                itemTexts.Children.Add(Theme.Text(prof.Subtitle, 11, p.InkMuted));
+                itemRow.Children.Add(itemTexts);
+                item.Child = itemRow;
+                AutomationProperties.SetName(item, prof.DisplayName);
+                var id = prof.Id;
+                item.MouseLeftButtonUp += (s, e) =>
+                {
+                    popup.IsOpen = false;
+                    if (id == AppSettings.Current.ActiveId) return;
+                    AppSettings.Current.SwitchProfile(id);
+                    ProfileSwitched?.Invoke();
+                };
+                item.MouseEnter += (s, e) => item.Background = Theme.Brush(Color.FromArgb(0x14, p.Ink.R, p.Ink.G, p.Ink.B));
+                item.MouseLeave += (s, e) => item.Background = Brushes.Transparent;
+                item.GotKeyboardFocus += (s, e) => item.Background = Theme.Brush(Color.FromArgb(0x14, p.Ink.R, p.Ink.G, p.Ink.B));
+                item.LostKeyboardFocus += (s, e) => item.Background = Brushes.Transparent;
+                list.Children.Add(item);
+            }
+            card.MouseLeftButtonUp += (s, e) => popup.IsOpen = !popup.IsOpen;
+            card.KeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Enter || e.Key == System.Windows.Input.Key.Space) popup.IsOpen = !popup.IsOpen; };
+            return card;
         }
 
         static UIElement RateTile(string label, Color tint, bool up, out TextBlock value, out TextBlock unit, out StackPanel numbers)

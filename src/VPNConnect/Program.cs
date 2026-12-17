@@ -117,6 +117,7 @@ namespace VPNConnect
             popup = new PopupWindow(vpn);
             popup.Panel.Toggle += OnToggle;
             popup.Panel.OpenSettings += OpenSettings;
+            popup.Panel.ProfileSwitched += OnProfileSwitched;
             tray = new Tray();
             tray.Clicked += () => popup.ToggleNearTray();
             tray.OpenPanel += () => popup.ShowNearTray();
@@ -150,7 +151,7 @@ namespace VPNConnect
             else if (!background) popup.ShowNearTray();
         }
 
-        static string Look() => Theme.IsDark + "|" + S.English;
+        static string Look() => Theme.IsDark + "|" + S.English + "|" + AppSettings.Current.ActiveId + "|" + AppSettings.Current.ActiveProfile.Accent;
 
         void OnSettingsChanged()
         {
@@ -186,6 +187,14 @@ namespace VPNConnect
                 !await HelloLock.Verify(L("Konfirmasi untuk menyambungkan VPN Connect", "Confirm to connect VPN Connect")))
                 return;
             vpn.Toggle();
+        }
+
+        /// <summary>A profile change while connected drops the tunnel and reconnects to the new profile.</summary>
+        void OnProfileSwitched()
+        {
+            if (!vpn.Phase.IsActive()) return;
+            var ui = app.Dispatcher;
+            vpn.Disconnect(() => ui.BeginInvoke(new Action(vpn.Connect)));
         }
 
         public void ShowFromSecondLaunch()

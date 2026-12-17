@@ -24,6 +24,19 @@ namespace VPNConnect.Core
     {
         public static readonly ChangelogEntry[] Entries =
         {
+            new ChangelogEntry("1.2.0",
+                new[]
+                {
+                    "Multiple VPN profiles: add servers in Settings > Profile, give each an optional name, and switch from the tray panel or Settings",
+                    "Each profile can pick its own color theme (orange, blue, purple, red, yellow, green, gray) that the whole app follows, and changes apply instantly",
+                    "Switching profiles while connected disconnects and reconnects to the chosen profile",
+                },
+                new[]
+                {
+                    "Multi profil VPN: tambah server di Pengaturan > Profil, beri nama opsional, dan pindah dari panel tray atau Pengaturan",
+                    "Setiap profil bisa memilih warna tema sendiri (oren, biru, ungu, merah, kuning, hijau, abu) yang diikuti seluruh aplikasi, dan perubahannya langsung terlihat",
+                    "Pindah profil saat tersambung akan memutus lalu menyambung ke profil yang dipilih",
+                }),
             new ChangelogEntry("1.1.0",
                 new[]
                 {

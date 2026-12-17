@@ -38,6 +38,9 @@ namespace VPNConnect.Core
         [DataMember(Name = "username", Order = 0)] public string Username = "";
         [DataMember(Name = "password", Order = 1)] public string Password = "";
         [DataMember(Name = "totpSeed", Order = 2)] public string TotpSeed = "";
+        /// <summary>Friendly profile name and accent, optional; importers keep their own when absent.</summary>
+        [DataMember(Name = "displayName", Order = 3, EmitDefaultValue = false)] public string DisplayName = "";
+        [DataMember(Name = "accent", Order = 4, EmitDefaultValue = false)] public string Accent = "";
     }
 
     [DataContract]

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -92,6 +93,7 @@ namespace VPNConnect.Ui
             stack.Children.Add(setupHolder);
             RefreshSetup();
 
+            stack.Children.Add(Section(L("Profil", "Profile"), ProfileSection(), "person"));
             stack.Children.Add(Section(L("Bahasa", "Language"), LanguageSection(), "globe"));
             stack.Children.Add(Section("Server", ServerSection(), "server"));
             stack.Children.Add(Section(L("Akun", "Account"), AccountSection(), "person"));
@@ -285,6 +287,81 @@ namespace VPNConnect.Ui
             if (profileNote == null) return;
             profileNote.Text = text;
             profileNote.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>Profile picker, friendly name, accent swatches, add and remove. Server and account fields below belong to the active profile.</summary>
+        UIElement ProfileSection()
+        {
+            var p = Theme.P;
+            var s = new StackPanel();
+            var options = Settings.Profiles
+                .Select(prof => new KeyValuePair<string, string>(prof.Id, prof.DisplayName))
+                .ToList();
+            var picker = new Dropdown(options, Settings.ActiveId, L("Profil aktif", "Active profile"), v =>
+            {
+                if (v == Settings.ActiveId) return;
+                var wasActive = VpnController.Shared.Phase.IsActive();
+                Settings.SwitchProfile(v);
+                Build();
+                if (wasActive)
+                {
+                    var ui = Dispatcher;
+                    VpnController.Shared.Disconnect(() => ui.BeginInvoke(new Action(VpnController.Shared.Connect)));
+                }
+            });
+            s.Children.Add(Field(L("Profil aktif", "Active profile"), picker, L("Isi Server dan Akun di bawah milik profil ini.", "The Server and Account fields below belong to this profile.")));
+            s.Children.Add(Field(L("Nama profil (opsional)", "Profile name (optional)"), Input(Settings.ActiveProfile.Name, v => Settings.SetProfileMeta(name: v.Trim())), L("Kosongkan untuk memakai nama pengguna@server.", "Leave empty to use username@server.")));
+
+            var swatches = new WrapPanel();
+            foreach (AccentId accent in Enum.GetValues(typeof(AccentId)))
+            {
+                var id = accent;
+                var colors = ThemeTokens.Tokens(id, Theme.IsDark);
+                var dot = new Border
+                {
+                    Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Margin = new Thickness(0, 0, 8, 0),
+                    Background = new LinearGradientBrush(Theme.ColorOf(colors.Accent), Theme.ColorOf(colors.AccentEnd), 45),
+                    BorderBrush = Theme.Brush(Settings.ActiveProfile.AccentId == id ? p.Ink : p.Hairline),
+                    BorderThickness = new Thickness(Settings.ActiveProfile.AccentId == id ? 2 : 1),
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = id.ToString(),
+                    Focusable = true,
+                };
+                dot.MouseLeftButtonUp += (sender, e) => { Settings.SetProfileMeta(accent: ThemeTokens.Name(id)); Build(); };
+                dot.KeyDown += (sender, e) => { if (e.Key == System.Windows.Input.Key.Enter || e.Key == System.Windows.Input.Key.Space) { Settings.SetProfileMeta(accent: ThemeTokens.Name(id)); Build(); } };
+                AutomationProperties.SetName(dot, L("Warna ", "Color ") + id.ToString());
+                swatches.Children.Add(dot);
+            }
+            s.Children.Add(Field(L("Warna tema profil", "Profile theme color"), swatches));
+
+            var actions = new WrapPanel();
+            var add = PillButton.OfText(L("Tambah profil", "Add profile"), false, "upload");
+            add.Margin = new Thickness(0, 0, 8, 0);
+            add.Clicked += () => { Settings.AddProfile(); Build(); };
+            actions.Children.Add(add);
+            if (Settings.Profiles.Count > 1)
+            {
+                var remove = PillButton.OfText(L("Hapus profil ini", "Remove this profile"), false, "trash");
+                remove.Clicked += () =>
+                {
+                    var name = Settings.ActiveProfile.DisplayName;
+                    if (System.Windows.MessageBox.Show(
+                        L("Hapus profil \"" + name + "\" beserta kata sandi dan seed TOTP-nya?", "Remove profile \"" + name + "\" with its password and TOTP seed?"),
+                        L("Hapus profil", "Remove profile"),
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    var wasActive = VpnController.Shared.Phase.IsActive();
+                    Settings.RemoveActiveProfile();
+                    Build();
+                    if (wasActive)
+                    {
+                        var ui = Dispatcher;
+                        VpnController.Shared.Disconnect(() => ui.BeginInvoke(new Action(VpnController.Shared.Connect)));
+                    }
+                };
+                actions.Children.Add(remove);
+            }
+            s.Children.Add(Field("", actions));
+            return s;
         }
 
         UIElement LanguageSection()

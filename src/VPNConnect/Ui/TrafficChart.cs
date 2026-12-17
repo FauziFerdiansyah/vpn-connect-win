@@ -127,8 +127,8 @@ namespace VPNConnect.Ui
         {
             if (width <= 0 || height <= 0) return;
             var p = Theme.P;
-            var downBrush = Theme.Brush(p.AccentStrong);
-            var upBrush = Theme.Brush(p.InkMuted);
+            var downBrush = Theme.Brush(p.Down);
+            var upBrush = Theme.Brush(p.Up);
             var baseline = Math.Round(height * 0.62);
             const double gap = 1, line = 2, space = 1.5;
             dc.DrawRectangle(Theme.Brush(p.Hairline), null, new Rect(0, baseline - 0.5, width, 1));
