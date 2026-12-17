@@ -28,8 +28,14 @@ jobs:
 
       - name: Render snapshots
         run: |
+          # Seed a saved setup: the app must read it at startup (it once read nothing, so every launch looked empty).
+          New-Item -ItemType Directory -Force "$env:APPDATA\VPNConnect" | Out-Null
+          Set-Content "$env:APPDATA\VPNConnect\settings.ini" "host=ci-check.example"
           $p = Start-Process src\VPNConnect\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\VPNConnect.exe -ArgumentList '--snapshot', "$pwd\snapshots" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content snapshots\error.txt; exit 1 }
+          if ($p.ExitCode -ne 0) { if (Test-Path snapshots\error.txt) { Get-Content snapshots\error.txt }; exit 1 }
+          $loaded = (Get-Content snapshots\loaded-host.txt -Raw).Trim()
+          Remove-Item -Recurse -Force "$env:APPDATA\VPNConnect"
+          if ($loaded -ne 'ci-check.example') { "saved settings were not loaded at startup (got '$loaded')"; exit 1 }
           Get-ChildItem snapshots
 
       - name: Fetch OpenVPN installers

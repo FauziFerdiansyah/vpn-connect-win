@@ -36,6 +36,8 @@ namespace VPNConnect
             Directory.CreateDirectory(dir);
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var settings = AppSettings.Current;
+            // CI seeds settings.ini first and checks this, so settings that never load at startup fail the build.
+            File.WriteAllText(Path.Combine(dir, "loaded-host.txt"), settings.Host);
             settings.Persist = false;
             settings.Host = "vpn.contoh.id";
             settings.Port = "443";

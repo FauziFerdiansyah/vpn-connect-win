@@ -2,7 +2,7 @@ VPN Connect untuk Windows.
 
 ## What's new / Yang baru
 - Exporting and importing a .vpnc backup no longer freezes the app / Ekspor dan impor cadangan .vpnc tidak lagi membuat aplikasi tersendat
-- Settings survive ending the app from Task Manager: they are written safely and restored from the previous copy if a write was cut off / Pengaturan tetap aman saat aplikasi ditutup paksa lewat Task Manager: disimpan dengan aman dan dipulihkan dari salinan sebelumnya bila penyimpanan terpotong
+- Fixed settings looking empty every time the app reopened (after End Task, Quit, or a restart): saved settings are now read at startup, and saving is crash-safe / Memperbaiki pengaturan yang tampak kosong setiap kali app dibuka ulang (setelah End Task, Tutup app, atau restart): pengaturan tersimpan kini dibaca saat app dibuka, dan penyimpanannya aman dari penutupan paksa
 - Includes 1.2.0: multiple VPN profiles with a color theme each, Windows Hello lock, and .NET 8 / Termasuk 1.2.0: multi profil VPN dengan warna tema masing-masing, kunci Windows Hello, dan .NET 8
 
 ## Kebutuhan

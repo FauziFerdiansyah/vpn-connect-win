@@ -16,12 +16,13 @@ namespace VPNConnect
     /// </summary>
     sealed class AppSettings
     {
-        public static readonly AppSettings Current = new AppSettings();
-
         public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VPNConnect");
         public static readonly string LocalDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VPNConnect");
         static readonly string IniPath = Path.Combine(Dir, "settings.ini");
         static readonly byte[] Entropy = Encoding.UTF8.GetBytes("VPNConnect secrets v1");
+        // Static initializers run top to bottom: Current must come after Dir/IniPath/Entropy, or Load() runs with
+        // null paths, reads nothing, and every launch starts with empty settings.
+        public static readonly AppSettings Current = new AppSettings();
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         public string Host = "", Port = "", Proto = "tcp-client", ProfilePath = "", Username = "", OpenVpnOverride = "";
