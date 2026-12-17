@@ -167,7 +167,6 @@ namespace VPNConnect.Core
             return data;
         }
 
-        /// <summary>PBKDF2 with HMAC-SHA256 (RFC 8018); .NET Framework 4.5 only offers the SHA-1 variant.</summary>
         /// <summary>Native PBKDF2: one call instead of hundreds of thousands of managed HMAC rounds, which stalled the app.</summary>
         public static byte[] Pbkdf2Sha256(byte[] password, byte[] salt, int iterations, int length) =>
             Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, length);

@@ -38,6 +38,15 @@ jobs:
           if ($loaded -ne 'ci-check.example') { "saved settings were not loaded at startup (got '$loaded')"; exit 1 }
           Get-ChildItem snapshots
 
+      - name: Popup buttons with real mouse clicks (update, close, .vpnc export and import)
+        timeout-minutes: 3
+        run: |
+          $p = Start-Process src\VPNConnect\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish\VPNConnect.exe -ArgumentList '--click-test', "$pwd\click-test.txt" -PassThru
+          $done = $p.WaitForExit(120000)
+          if (Test-Path click-test.txt) { Get-Content click-test.txt }
+          if (-not $done) { "click test did not exit"; Stop-Process -Id $p.Id -Force; exit 1 }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
       - name: Fetch OpenVPN installers
         run: ./scripts/fetch-openvpn.ps1
 
@@ -126,6 +135,7 @@ jobs:
             snapshots/
             probe-*.txt
             update-test.txt
+            click-test.txt
             setup.log
             openvpn-install.log
 

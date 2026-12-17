@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -173,6 +175,82 @@ namespace VPNConnect
             };
             app.Run();
             return code;
+        }
+
+        [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+        /// <summary>A real mouse click through Windows input, so window behaviour such as DragMove takes part.</summary>
+        static async Task Click(FrameworkElement element)
+        {
+            var center = element.PointToScreen(new Point(element.ActualWidth / 2, element.ActualHeight / 2));
+            SetCursorPos((int)center.X, (int)center.Y);
+            await Task.Delay(200);
+            mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+            await Task.Delay(120);
+            mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+        }
+
+        static async Task<bool> Within(int milliseconds, Func<bool> done)
+        {
+            for (var waited = 0; waited < milliseconds && !done(); waited += 50) await Task.Delay(50);
+            return done();
+        }
+
+        /// <summary>
+        /// Clicks the popup buttons with the real mouse: Update and close in the update confirmation, then a full
+        /// .vpnc export and import through the passphrase dialog.
+        /// </summary>
+        public static int ClickTest(string reportPath)
+        {
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var report = new List<string>();
+            Action<string, bool> check = (name, ok) =>
+            {
+                report.Add((ok ? "PASS " : "FAIL ") + name);
+                File.WriteAllLines(reportPath, report.ToArray());
+            };
+            app.Startup += async (s, e) =>
+            {
+                try
+                {
+                    var settings = AppSettings.Current;
+                    settings.Persist = false;
+                    settings.Host = "click-test.example";
+
+                    var updated = false;
+                    var confirm = ConfirmUpdateWindow.Ask("9.9.9", () => { updated = true; return Task.FromResult(0); });
+                    confirm.Topmost = true;
+                    await Task.Delay(800);
+                    await Click(confirm.Card.Primary);
+                    check("update confirmation: Update button runs the update", await Within(3000, () => updated));
+                    check("update confirmation: closes after Update", await Within(3000, () => !confirm.IsVisible));
+
+                    var closing = ConfirmUpdateWindow.Ask("9.9.9", () => Task.FromResult(0));
+                    closing.Topmost = true;
+                    await Task.Delay(800);
+                    await Click(closing.Card.CloseButton);
+                    check("update confirmation: close button closes", await Within(3000, () => !closing.IsVisible));
+
+                    const string passphrase = "click test passphrase";
+                    string file = null;
+                    var export = new PassphraseDialog(null, true) { Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterScreen, Work = secret => { file = Backup.Encrypt(settings.MakeBackup(), secret); return null; } };
+                    export.Loaded += async (_, __) => { await Task.Delay(800); export.Type(passphrase); await Task.Delay(200); await Click(export.Card.Primary); };
+                    check("export: Export button encrypts and closes", export.ShowDialog() == true && file != null);
+
+                    BackupData restored = null;
+                    var import = new PassphraseDialog(null, false) { Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterScreen, Work = secret => { restored = Backup.Decrypt(file ?? "", secret); return null; } };
+                    import.Loaded += async (_, __) => { await Task.Delay(800); import.Type(passphrase); await Task.Delay(200); await Click(import.Card.Primary); };
+                    check("import: Import button decrypts the exported file", import.ShowDialog() == true && restored?.Server.Host == "click-test.example");
+                }
+                catch (Exception ex) { check("click test crashed: " + ex, false); }
+                var failed = report.Any(line => line.StartsWith("FAIL"));
+                report.Add(failed ? "FAIL" : "PASS");
+                File.WriteAllLines(reportPath, report.ToArray());
+                app.Shutdown(failed ? 1 : 0);
+            };
+            app.Run();
+            return report.Any(line => line.StartsWith("FAIL")) ? 1 : 0;
         }
 
         public static int Probe(string profile, string reportPath, bool direct, bool noExitEvents = false)

@@ -29,6 +29,10 @@ namespace VPNConnect.Ui
         PopupCard card;
         public Func<string, string> Work;
 
+        /// <summary>For the click self-test: the card and a way to type the passphrase.</summary>
+        internal PopupCard Card => card;
+        internal void Type(string text) => hidden.Password = text;
+
         string Text => hidden.Visibility == Visibility.Visible ? hidden.Password : shown.Text;
 
         public PassphraseDialog(Window owner, bool export)
@@ -103,7 +107,7 @@ namespace VPNConnect.Ui
                 eyeButton.ToolTip = show ? L("Sembunyikan", "Hide") : L("Tampilkan", "Show");
                 if (show) { shown.Focus(); shown.CaretIndex = shown.Text.Length; } else hidden.Focus();
             };
-            eyeButton.MouseLeftButtonUp += (s, e) => toggle();
+            PopupCard.Clickable(eyeButton, toggle);
             eyeButton.KeyDown += (s, e) => { if (e.Key == Key.Space || e.Key == Key.Enter) { toggle(); e.Handled = true; } };
 
             var hint = new DockPanel();

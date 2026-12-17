@@ -31,6 +31,8 @@ namespace VPNConnect.Ui
 
         /// <summary>The primary button, so callers can flip Enabled/Busy after building.</summary>
         public readonly Border Primary;
+        /// <summary>The round close button, or null without one.</summary>
+        public readonly Border CloseButton;
 
         public PopupCard(string badge, string badgeIcon, string title, string subtitle, UIElement content, Action primary, System.Action close)
         {
@@ -67,7 +69,8 @@ namespace VPNConnect.Ui
                 xg.VerticalAlignment = VerticalAlignment.Center;
                 x.Child = xg;
                 DockPanel.SetDock(x, Dock.Right);
-                x.MouseLeftButtonUp += (s, e) => close();
+                Clickable(x, close);
+                CloseButton = x;
                 x.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { close(); e.Handled = true; } };
                 AutomationProperties.SetName(x, L("Tutup", "Close"));
                 top.Children.Add(x);
@@ -123,6 +126,26 @@ namespace VPNConnect.Ui
             SizeChanged += (s, e) => grid.Clip = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), 30, 30);
         }
 
+        /// <summary>
+        /// Click on release, with the press marked handled and the mouse captured. The popup windows call DragMove on
+        /// any unhandled press, and DragMove's move loop swallows the release, so an unhandled press never clicks.
+        /// </summary>
+        internal static void Clickable(UIElement element, System.Action act)
+        {
+            element.MouseLeftButtonDown += (s, e) =>
+            {
+                element.CaptureMouse();
+                e.Handled = true;
+            };
+            element.MouseLeftButtonUp += (s, e) =>
+            {
+                if (!element.IsMouseCaptured) return;
+                element.ReleaseMouseCapture();
+                e.Handled = true;
+                if (element.IsMouseOver && element.IsEnabled) act();
+            };
+        }
+
         static Border PrimaryButton(Action a)
         {
             var dark = Theme.IsDark;
@@ -154,7 +177,7 @@ namespace VPNConnect.Ui
             if (!dark) button.Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 6, ShadowDepth = 2, Opacity = 0.08 };
             AutomationProperties.SetName(button, a.Title);
             KeyboardNavigation.SetIsTabStop(button, true);
-            button.MouseLeftButtonUp += (s, e) => { if (button.IsEnabled) a.Act?.Invoke(); };
+            Clickable(button, () => a.Act?.Invoke());
             button.KeyDown += (s, e) =>
             {
                 if (e.Key != Key.Enter && e.Key != Key.Space) return;

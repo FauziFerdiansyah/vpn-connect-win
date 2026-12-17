@@ -507,6 +507,7 @@ namespace VPNConnect.Ui
     sealed class ConfirmUpdateWindow : Window
     {
         static ConfirmUpdateWindow open;
+        internal PopupCard Card;
 
         ConfirmUpdateWindow(string version, Func<Task> act)
         {
@@ -524,7 +525,7 @@ namespace VPNConnect.Ui
                 Icon = System.Windows.Media.Imaging.BitmapFrame.Create(icon, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
             var frame = new Grid { Margin = new Thickness(12) };
             frame.Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 4, Direction = 270, Opacity = 0.35 };
-            frame.Children.Add(new PopupCard(
+            frame.Children.Add(Card = new PopupCard(
                 L("Versi " + version, "Version " + version), "download",
                 L("Perbarui ke versi " + version + "?", "Update to version " + version + "?"),
                 L("Versi baru diunduh, diperiksa keamanannya, lalu dipasang. Windows meminta izin sekali, lalu app dibuka ulang otomatis dan VPN tersambung lagi.", "The new version is downloaded, verified, then installed. Windows asks for permission once, then the app restarts by itself and the VPN reconnects."),
@@ -539,11 +540,12 @@ namespace VPNConnect.Ui
         }
 
         /// <summary>Shows the confirm popup, then runs the update if accepted.</summary>
-        public static void Ask(string version, Func<Task> act)
+        public static ConfirmUpdateWindow Ask(string version, Func<Task> act)
         {
             if (open == null) open = new ConfirmUpdateWindow(version, act);
             open.Show();
             open.Activate();
+            return open;
         }
     }
 }
